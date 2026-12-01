@@ -46,7 +46,7 @@ Mỗi bài thí nghiệm được quản lý độc lập trên một nhánh Git
 | [**`lab2_gpio_neopixel`**](https://github.com/vophamk23/Internet-Of-Thing-YOLO-UNO-ESP32-S3/tree/lab2_gpio_neopixel) | GPIO Driver, NeoPixel WS2812B RGB, Đa nhiệm FreeRTOS, Non-blocking | ESP32-S3 / FreeRTOS / PlatformIO | PDF & LaTeX |
 | [**`lab3_dht20_lcd`**](https://github.com/vophamk23/Internet-Of-Thing-YOLO-UNO-ESP32-S3/tree/lab3_dht20_lcd) | Giao thức I2C, Cảm biến DHT20, Màn hình LCD 1602, Cơ chế Fail-Safe | ESP32-S3 / I2C Bus / PlatformIO | PDF & LaTeX |
 | [**`lab4_webserver`**](https://github.com/vophamk23/Internet-Of-Thing-YOLO-UNO-ESP32-S3/tree/lab4_webserver) | Embedded Web Server, RESTful API, Moving Average, Hysteresis, OTA | ESP32-S3 / AsyncWebServer / OTA | PDF & LaTeX |
-| [**`assignment`**](https://github.com/vophamk23/Internet-Of-Thing-YOLO-UNO-ESP32-S3/tree/assignment) | Đồ án tích hợp hệ thống IoT hoàn chỉnh cuối khóa | ESP32-S3 / Full-stack IoT | Đồ án cuối kỳ |
+| [**`assignment`**](https://github.com/vophamk23/Internet-Of-Thing-YOLO-UNO-ESP32-S3/tree/assignment) | **Cleanroom Bio-Chamber Edge-AI & Industrial IoT** (3 tầng Edge–Fog–Cloud, TinyML, Modbus RS485, Web SPA, BIO-SCADA) | ESP32-S3 / TinyML / Python Fog / CoreIOT | Đồ án cuối kỳ |
 
 ---
 
@@ -93,8 +93,12 @@ Mỗi bài thí nghiệm được quản lý độc lập trên một nhánh Git
 
 ---
 
-### 🚀 Assignment: Đồ án hệ thống IoT tổng hợp
-- Tích hợp trọn vẹn chuỗi công nghệ từ vi điều khiển ESP32-S3 đến máy chủ đám mây, xây dựng giải pháp IoT hoàn chỉnh đáp ứng tiêu chuẩn đồ án môn học.
+### 🚀 Assignment: Hệ thống Giám sát & Điều khiển Buồng sạch Vi sinh tích hợp Edge-AI (Cleanroom Bio-Chamber)
+- **Kiến trúc 3 tầng Edge – Fog – Cloud:** Kết hợp vi điều khiển lõi kép **Yolo:UNO (`ESP32-S3`)**, trạm **Python Fog Gateway (`BIO-SCADA`)** và đám mây **CoreIOT (ThingsBoard)**.
+- **Tính năng nổi bật:**
+  - Giao tiếp công nghiệp **Modbus RTU RS485** có cơ chế tự động chuyển dự phòng **Fail-Safe sang `DHT20` I2C**, lọc số EMA cho độ ẩm giá thể & quang chu kỳ.
+  - Suy luận **TinyML C++ On-Chip** (`MLP 2→8→1` + `Decision Forest` + đạo hàm vật lý $\Delta T/\Delta t$, độ trễ `~50 µs`) kết hợp **Fog AI** (Z-Score & hồi quy OLS dự báo nhiệt độ `+30 phút`).
+  - Máy chủ nhúng **BioChamber Orbit Web SPA** (10 trang trên LittleFS, WebSocket `1 Hz`, lịch tuần RTC/NTP, cập nhật không dây Dual-OTA **ElegantOTA**) và điều khiển từ xa hai chiều qua **CoreIOT RPC**.
 
 ---
 
