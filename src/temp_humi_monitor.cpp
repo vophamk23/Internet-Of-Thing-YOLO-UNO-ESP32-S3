@@ -78,7 +78,7 @@ void task_temp_humi_monitor(void *pvParameters) {
 }
 
 // ============================================================================
-// TÁC VỤ 2: Bộ lọc trung bình (Moving Average Filter) - Dùng cho Bài 4
+// TÁC VỤ 2: Bộ lọc trung bình (Average Filter) - Dùng cho Bài 4
 // ============================================================================
 void task_temp_humi_filter(void *pvParameters) {
 
@@ -87,11 +87,6 @@ void task_temp_humi_filter(void *pvParameters) {
 
   lcd.begin();
   lcd.backlight();
-  lcd.clear();
-
-  lcd.setCursor(0, 0);
-  lcd.print("Adv Filter Init");
-  vTaskDelay(1000);
   lcd.clear();
 
   lcd.setCursor(0, 0);
@@ -188,7 +183,7 @@ void task_temp_humi_filter(void *pvParameters) {
     } else {
 
       glob_sensor_error = true;
-      Serial.printf("[ERROR] Khong doc du 5 mau DHT20! (Chi doc duoc %d/5 mau)\n", valid_count);
+      Serial.printf("[ERROR] DHT20 read fail (%d/5)\n", valid_count);
       lcd.setCursor(0, 0);
       lcd.print("! SENSOR ERROR !");
       lcd.setCursor(0, 1);
@@ -211,7 +206,7 @@ static float compute_median_5(float arr[5]) {
   for (int i = 0; i < 5; i++)
     sorted[i] = arr[i];
 
-  // Sắp xếp nổi bọt (Bubble Sort) đơn giản
+  // Sắp xếp tăng dần đơn giản (Exchange Sort)
   for (int i = 0; i < 4; i++) {
     for (int j = i + 1; j < 5; j++) {
       if (sorted[i] > sorted[j]) {
@@ -310,7 +305,8 @@ void task_advanced_filter(void *pvParameters) {
     } else {
 
       glob_sensor_error = true;
-      Serial.printf("[ERROR] Khong doc du 5 mau DHT20! (Chi doc duoc %d/5 mau)\n", valid_count);
+      is_first_run = true;
+      Serial.printf("[ERROR] DHT20 read fail (%d/5)\n", valid_count);
       lcd.setCursor(0, 0);
       lcd.print("! SENSOR ERROR !");
       lcd.setCursor(0, 1);
