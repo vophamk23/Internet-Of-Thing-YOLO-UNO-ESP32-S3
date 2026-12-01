@@ -12,32 +12,6 @@ void setup() {
 
   // Khởi tạo cổng Serial để theo dõi log hệ thống
   Serial.begin(115200);
-  // Chờ Serial Monitor trên máy tính kết nối (tối đa 2.5s để không bị trôi log
-  // ban đầu)
-  unsigned long start_wait = millis();
-  while (!Serial && (millis() - start_wait < 2500)) {
-    delay(50);
-  }
-  delay(200);
-
-  Serial.println("\n==========================================================="
-                 "===========");
-  Serial.println(
-      "  YOLOUNO ESP32-S3 LAB 4 - PHAM CONG VO (MSSV: 2313946 - LOP: L01)");
-  Serial.println(
-      "======================================================================");
-  Serial.println(
-      " [1] CHE DO KHOI TAO: Wi-Fi Access Point (Chua can ket noi Internet)");
-  Serial.printf("     >> Ten Wi-Fi AP (SSID) : %s\n", ssid.c_str());
-  Serial.printf("     >> Mat khau Wi-Fi AP   : %s\n", password.c_str());
-  Serial.println("     >> Dia chi Web Server  : http://192.168.4.1");
-  Serial.println(" [2] THONG TIN KET NOI COREIOT CLOUD (MQTT):");
-  Serial.printf("     >> Broker Host         : %s (Port %d)\n", COREIOT_HOST,
-                COREIOT_PORT);
-  Serial.println("     >> Topic Telemetry     : v1/devices/me/telemetry");
-  Serial.printf("     >> Device API Token    : %s\n", COREIOT_TOKEN);
-  Serial.println("============================================================="
-                 "=========\n");
 
   // 1. Tạo Semaphore đồng bộ hóa Internet và Mutex bảo vệ cảm biến
   xBinarySemaphoreInternet = xSemaphoreCreateBinary();
