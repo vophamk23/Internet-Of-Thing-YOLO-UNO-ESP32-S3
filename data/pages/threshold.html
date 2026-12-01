@@ -2,28 +2,24 @@
   Use case: Cấu hình ngưỡng độ ẩm giá thể và nhiệt độ buồng sạch -->
 <!-- ═══════ THRESHOLD ═══════ -->
           <div id="page-threshold" class="page p-6 md:p-8 max-w-7xl mx-auto">
-            <div
-              class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-8"
-            >
+            <div class="page-header">
               <div>
-                <span
-                  class="text-primary font-bold tracking-widest text-xs uppercase mb-2 block"
-                  >Kiểm soát vi khí hậu</span
-                >
-                <h3 class="font-serif text-5xl font-light text-on-surface">
-                  Ngưỡng bù ẩm &amp; Logic
-                </h3>
+                <span class="page-eyebrow">Kiểm soát vi khí hậu</span>
+                <h3 class="page-title">Ngưỡng bù ẩm &amp; Logic</h3>
+                <p class="page-subtitle">
+                  Thiết lập ngưỡng Hysteresis độ ẩm giá thể, giới hạn an toàn Watchdog và nhiệt độ kích hoạt quạt đối lưu.
+                </p>
               </div>
               <div class="flex gap-3">
                 <button
                   onclick="resetThreshold()"
-                  class="px-8 py-3 rounded-full font-bold text-on-surface-variant hover:bg-surface-container transition-colors border border-outline-variant/30"
+                  class="px-6 py-2.5 rounded-full text-sm font-bold text-on-surface-variant hover:bg-surface-container transition-colors border border-outline-variant/30"
                 >
                   Đặt lại
                 </button>
                 <button
                   onclick="saveThreshold()"
-                  class="px-8 py-3 rounded-full font-bold bg-primary text-on-primary shadow-lg shadow-primary/20 hover:scale-105 transition-all"
+                  class="px-6 py-2.5 rounded-full text-sm font-bold bg-primary text-on-primary shadow-lg shadow-primary/20 hover:scale-105 transition-all"
                 >
                   Lưu thay đổi
                 </button>
@@ -45,7 +41,7 @@
                     >
                       <span class="material-symbols-outlined">opacity</span>
                     </div>
-                    <h4 class="font-serif text-2xl">Logic độ ẩm giá thể / phôi</h4>
+                    <h4 class="card-title">Logic độ ẩm giá thể / phôi</h4>
                   </div>
                   <div class="space-y-8">
                     <div>
@@ -56,7 +52,7 @@
                             Giá thể khô hơn mức này → bật bơm phun sương
                           </p>
                         </div>
-                        <span class="font-serif text-3xl text-primary"
+                        <span class="kpi-number text-2xl text-primary"
                           ><span id="threshDryVal">30</span>%</span
                         >
                       </div>
@@ -78,8 +74,8 @@
                             Giá thể đạt độ ẩm này → tắt bơm phun sương
                           </p>
                         </div>
-                        <span class="font-serif text-3xl text-primary"
-                          ><span id="threshWetVal">70</span>%</span
+                        <span class="kpi-number text-2xl text-primary"
+                          ><span id="threshWetVal">65</span>%</span
                         >
                       </div>
                       <input
@@ -87,7 +83,7 @@
                         type="range"
                         min="0"
                         max="100"
-                        value="70"
+                        value="65"
                         oninput="updateThresholdDisplay()"
                         class="w-full"
                       />
@@ -102,14 +98,14 @@
                     >
                       <span class="material-symbols-outlined">timer</span>
                     </div>
-                    <h4 class="font-serif text-2xl">Thời gian &amp; An toàn</h4>
+                    <h4 class="card-title">Thời gian &amp; An toàn</h4>
                   </div>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div>
                       <div class="flex justify-between items-center mb-3">
                         <p class="text-sm font-bold">Thời gian phun tối đa</p>
-                        <span class="font-serif text-xl text-secondary"
-                          ><span id="pumpMaxVal">60</span>s</span
+                        <span class="kpi-number text-xl text-secondary"
+                          ><span id="pumpMaxVal">120</span>s</span
                         >
                       </div>
                       <input
@@ -117,7 +113,7 @@
                         type="range"
                         min="10"
                         max="300"
-                        value="60"
+                        value="120"
                         oninput="updateThresholdDisplay()"
                         class="w-full accent-secondary"
                       />
@@ -127,8 +123,8 @@
                         <p class="text-sm font-bold">
                           Thời gian chờ giữa các lần
                         </p>
-                        <span class="font-serif text-xl text-secondary"
-                          ><span id="pumpCoolVal">120</span>s</span
+                        <span class="kpi-number text-xl text-secondary"
+                          ><span id="pumpCoolVal">30</span>s</span
                         >
                       </div>
                       <input
@@ -136,7 +132,7 @@
                         type="range"
                         min="10"
                         max="600"
-                        value="120"
+                        value="30"
                         oninput="updateThresholdDisplay()"
                         class="w-full accent-secondary"
                       />
@@ -150,7 +146,7 @@
                           Quạt đối lưu phòng sạch bật khi vượt ngưỡng này
                         </p>
                       </div>
-                      <span class="font-serif text-3xl text-error"
+                      <span class="kpi-number text-2xl text-error"
                         ><span id="tempHighVal">32</span>°C</span
                       >
                     </div>
@@ -171,7 +167,7 @@
                 <div
                   class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 relative overflow-hidden flex flex-col h-80"
                 >
-                  <h4 class="font-serif text-xl mb-4">Xem trước ngưỡng</h4>
+                  <h4 class="card-title mb-4">Xem trước ngưỡng</h4>
                   <div class="flex-1 relative">
                     <div
                       class="absolute inset-0 flex flex-col justify-between py-8 pointer-events-none"
@@ -234,8 +230,8 @@
                     <span class="material-symbols-outlined text-tertiary"
                       >psychology</span
                     >
-                    <h4 class="font-serif text-lg text-tertiary">
-                      Trí tuệ thực vật
+                    <h4 class="font-bold text-base text-tertiary">
+                      Đồng bộ cấu hình Edge
                     </h4>
                   </div>
                   <p class="text-sm text-on-tertiary-container leading-relaxed">

@@ -8,6 +8,7 @@
 #include <Arduino.h>
 #include "sensor_handler.h"
 #include <Wire.h>
+#include <WiFi.h>
 
 // ==================== ĐỐI TƯỢNG LCD ====================
 static LiquidCrystal_I2C s_lcd(LCD_ADDRESS, LCD_COLS, LCD_ROWS);
@@ -142,19 +143,26 @@ void displayPage_SoilLight()
 }
 
 // ============================================================================
-// TRANG 2: TRẠNG THÁI THIẾT BỊ & CHẾ ĐỘ
+// TRANG 2: TRẠNG THÁI CHẾ ĐỘ & ĐỊA CHỈ IP WIFI / AP
 // ============================================================================
 void displayPage_DeviceStatus()
 {
     char buf[32];
 
-    snprintf(buf, sizeof(buf), "Fan:%-3s Mist:%-3s",
-             g_fanState ? "ON" : "OFF",
-             g_pumpState ? "ON" : "OFF");
+    snprintf(buf, sizeof(buf), "M:%-4s P:%-2s F:%-2s",
+             g_autoMode ? "AUTO" : "MAN",
+             g_pumpState ? "ON" : "OF",
+             g_fanState ? "ON" : "OF");
     lcdPrint16(0, 0, buf);
 
-    snprintf(buf, sizeof(buf), "Mode:%-4s   [OK]",
-             g_autoMode ? "AUTO" : "MAN");
+    if (WiFi.status() == WL_CONNECTED)
+    {
+        snprintf(buf, sizeof(buf), "%-16s", WiFi.localIP().toString().c_str());
+    }
+    else
+    {
+        snprintf(buf, sizeof(buf), "AP:192.168.4.1");
+    }
     lcdPrint16(0, 1, buf);
 }
 

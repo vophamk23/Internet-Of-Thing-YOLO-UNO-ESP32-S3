@@ -1,154 +1,197 @@
 /* ============================================================
    websocket.js — Cleanroom Bio-Chamber Edge-AI Web UI
    Kết nối WebSocket 2 chiều với ESP32-S3 (web_server.cpp)
-
-   NHẬN:  JSON chứa toàn bộ trạng thái cảm biến + thiết bị (mỗi 1s)
-   GỬI:   { cmd: "setPump"|"setFan"|"setMode", value: ... }
+   Đảm bảo chỉ duy trì duy nhất 1 kết nối active & tự kết nối lại an toàn.
 ============================================================ */
-/* ────────────────────────────────────────────────────────────
-   connectWS()
-   Tạo kết nối WebSocket tới ESP32 và đăng ký toàn bộ event handler.
-   Được gọi 1 lần khi trang load, và tự gọi lại sau 3s nếu mất kết nối.
-──────────────────────────────────────────────────────────── */
-function connectWS() {
-  // ── Lấy các element hiển thị trạng thái kết nối trên UI ──
-  const dot = document.getElementById("wsDot"); // Chấm tròn màu (xanh/đỏ)
-  const label = document.getElementById("wsLabel"); // Text trạng thái
+"use strict";
 
-  // Báo UI đang kết nối (chấm xám + text)
+function disconnectWS() {
+  if (State._wsRetryTimer) {
+    clearTimeout(State._wsRetryTimer);
+    State._wsRetryTimer = null;
+  }
+  if (State.ws) {
+    try {
+      State.ws.onopen = null;
+      State.ws.onmessage = null;
+      State.ws.onerror = null;
+      State.ws.onclose = null;
+      State.ws.close();
+    } catch (_) {}
+    State.ws = null;
+  }
+  State.wsConnected = false;
+}
+
+function handleIncomingTelemetry(d, isSnapshot = false) {
+  const prevAlertSoil = Boolean(State.data.alertSoil);
+  const prevAlertTemp = Boolean(State.data.alertTemp);
+  const prevDhtError = Boolean(State.data.dhtError);
+
+  Object.assign(State.data, d);
+  updateUI(d);
+  syncThresholdFromESP32(d);
+
+  if (
+    d.scheduleEnabled !== undefined &&
+    (typeof _schedToggleLockUntil === "undefined" ||
+      Date.now() >= _schedToggleLockUntil)
+  ) {
+    State.scheduleEnabled = Boolean(d.scheduleEnabled);
+    const schedEl = document.getElementById("schedEnable");
+    if (schedEl) schedEl.checked = State.scheduleEnabled;
+    if (typeof updateScheduleSummary === "function") updateScheduleSummary();
+  }
+
+  if (isSnapshot) {
+    State.data._pumpWasOn = Boolean(d.pump);
+    if (d.pump && !State.data._pumpSessionStart) {
+      State.data._pumpSessionStart = Date.now();
+    }
+    return;
+  }
+
+  pushChartPoint(d);
+
+  // Phát cảnh báo tự động theo sườn lên (rising-edge) sang kênh Thông báo (Telegram / Log)
+  if (typeof triggerNotification === "function") {
+    if (d.alertSoil && !prevAlertSoil) {
+      triggerNotification(
+        "dry",
+        `Giá thể khô (${Number(d.soilMoisture ?? 0).toFixed(0)}% < ngưỡng ${State.threshold.soilDry}%)`,
+      );
+    }
+    if (d.dhtError && !prevDhtError) {
+      triggerNotification("dht", "Mất tín hiệu cảm biến nhiệt ẩm (RS485 / DHT20)");
+    }
+    if (d.alertTemp && !prevAlertTemp) {
+      triggerNotification(
+        "temp",
+        `Nhiệt độ buồng sạch vượt ngưỡng (${Number(d.temperature ?? 0).toFixed(1)}°C)`,
+      );
+    }
+  }
+
+  // Ghi nhận tự động chu kỳ phun sương
+  if (d.pump && !State.data._pumpWasOn) {
+    State.data._pumpWasOn = true;
+    State.data._pumpSessionStart = Date.now();
+    startPumpLog(d);
+  } else if (!d.pump && State.data._pumpWasOn) {
+    const ranSec = State.data._pumpSessionStart
+      ? Math.round((Date.now() - State.data._pumpSessionStart) / 1000)
+      : 0;
+    const hitWatchdog = ranSec >= (State.threshold.pumpMax || 120) - 1;
+    State.data._pumpWasOn = false;
+    State.data._pumpSessionStart = null;
+    endPumpLog(hitWatchdog);
+    if (hitWatchdog && typeof triggerNotification === "function") {
+      triggerNotification(
+        "pumpLong",
+        `Watchdog ngắt bơm phun sương an toàn sau ${ranSec}s`,
+      );
+    }
+  }
+
+  const sesEl = document.getElementById("pump-session-time");
+  if (sesEl) {
+    if (d.pump && State.data._pumpSessionStart) {
+      const sec = Math.floor((Date.now() - State.data._pumpSessionStart) / 1000);
+      sesEl.textContent = fmtSec(sec);
+    } else {
+      sesEl.textContent = "--";
+    }
+  }
+}
+
+function connectWS() {
+  if (!State.isLoggedIn) return;
+
+  // Đóng kết nối cũ nếu còn tồn tại để tránh nhân đôi socket
+  disconnectWS();
+
+  const dot = document.getElementById("wsDot");
+  const label = document.getElementById("wsLabel");
   if (dot) dot.className = "ws-dot";
   if (label) label.textContent = "Đang kết nối...";
 
-  // ── Tạo WebSocket trỏ về ESP32 (cùng host, endpoint /ws) ──
-  // Ví dụ: ws://192.168.1.100/ws
-  const wsUrl = "ws://" + location.host + "/ws";
-  State.ws = new WebSocket(wsUrl); // Lưu vào State để sendWS() dùng lại
+  if (!location.host) {
+    if (label) label.textContent = "Chế độ xem tĩnh";
+    return;
+  }
 
-  /* ──────────────────────────────────────────────────────────
-     onopen — Kết nối WebSocket thành công
-     Chạy 1 lần ngay khi handshake hoàn tất.
-  ────────────────────────────────────────────────────────── */
-  State.ws.onopen = () => {
-    State.wsConnected = true; // Đánh dấu đã kết nối
-    State.wsRetry = 0; // Reset bộ đếm retry
+  const proto = location.protocol === "https:" ? "wss://" : "ws://";
+  const wsUrl = proto + location.host + "/ws";
 
-    // Cập nhật UI: chấm xanh
+  let ws;
+  try {
+    ws = new WebSocket(wsUrl);
+  } catch (e) {
+    console.warn("[WS] Init failed:", e);
+    if (dot) dot.className = "ws-dot error";
+    if (label) label.textContent = "Lỗi kết nối";
+    State._wsRetryTimer = setTimeout(connectWS, 3000);
+    return;
+  }
+
+  State.ws = ws;
+
+  ws.onopen = () => {
+    State.wsConnected = true;
+    State.wsRetry = 0;
+
     if (dot) dot.className = "ws-dot connected";
-    if (label) label.textContent = "Đã kết nối";
+    if (label) label.textContent = "Đã kết nối ESP32";
     console.log("[WS] Connected:", wsUrl);
 
-    // ── Lấy snapshot ngay qua REST thay vì chờ WebSocket message đầu tiên ──
-    // Lý do: WebSocket chỉ push sau 1 giây, REST trả về ngay lập tức
-    // → UI không bị trống khi vừa mở trang
-    fetch("/api/status")
-      .then((r) => r.json())
-      .then((d) => {
-        updateUI(d); // Vẽ UI với dữ liệu hiện tại
-        Object.assign(State.data, d); // Merge vào State để các module khác dùng
-      })
-      .catch((e) => console.warn("[API]", e));
+    fetch("/api/status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => handleIncomingTelemetry(d, true))
+      .catch((e) => console.warn("[API /api/status]", e));
   };
 
-  /* 
-     onmessage — Nhận JSON từ ESP32 (mỗi ~1 giây)
-     d là object chứa: temperature, humidity, soilMoisture,
-     lightLux, pump, fan, autoMode, alertTemp, alertSoil, ...
-     cfg_soilDry, cfg_soilWet, cfg_tempHigh, cfg_pumpMax, cfg_pumpCool
- */
-  State.ws.onmessage = (event) => {
+  ws.onmessage = (event) => {
     try {
-      const d = JSON.parse(event.data); // Parse JSON nhận được
-
-      // ── Cập nhật State và UI ──
-      Object.assign(State.data, d); // Merge dữ liệu mới vào State toàn cục
-      updateUI(d); // Cập nhật tất cả các DOM element
-      pushChartPoint(d); // Thêm điểm dữ liệu mới vào biểu đồ (charts.js)
-
-      // ── Sync slider ngưỡng bù ẩm từ cfg_* do ESP32 gửi về ──
-      // Chỉ chạy 1 lần hiệu quả khi có thay đổi (hàm tự kiểm tra)
-      syncThresholdFromESP32(d);
-
-      // ── Theo dõi trạng thái bơm phun sương để tự ghi nhật ký hoạt động ──
-
-      // Trường hợp: bơm phun sương vừa BẬT (trước đó đang tắt)
-      if (d.pump && !State.data._pumpWasOn) {
-        State.data._pumpWasOn = true; // Đánh dấu đang phun sương
-        State.data._pumpSessionStart = Date.now(); // Ghi thời điểm bắt đầu
-        startPumpLog(d); // Tạo dòng nhật ký mới
-      }
-
-      // Trường hợp: bơm phun sương vừa TẮT (trước đó đang bật)
-      if (!d.pump && State.data._pumpWasOn) {
-        State.data._pumpWasOn = false; // Đánh dấu đã dừng
-        State.data._pumpSessionStart = null; // Xóa thời điểm bắt đầu
-        endPumpLog(); // Ghi thời lượng vào nhật ký
-      }
-
-      // ── Cập nhật bộ đếm thời gian phiên bơm hiện tại trên UI ──
-      const sesEl = document.getElementById("pump-session-time");
-      if (sesEl) {
-        if (d.pump && State.data._pumpSessionStart) {
-          // Bơm đang chạy → tính số giây đã chạy từ lúc bắt đầu
-          const sec = Math.floor(
-            (Date.now() - State.data._pumpSessionStart) / 1000,
-          );
-          sesEl.textContent = fmtSec(sec); // Hiển thị dạng "2p 34s"
-        } else {
-          // Bơm đang tắt → hiển thị dấu gạch
-          sesEl.textContent = "--";
-        }
-      }
+      const d = JSON.parse(event.data);
+      handleIncomingTelemetry(d, false);
     } catch (e) {
-      // JSON bị lỗi (hiếm gặp) → log ra console, không crash app
       console.warn("[WS] Parse error:", e);
     }
   };
 
-  /*
-     onclose — Mất kết nối WebSocket
-     Xảy ra khi: ESP32 reset, mất điện, mất WiFi, hoặc timeout.
-     Tự động thử kết nối lại sau 3 giây.
-   */
-  State.ws.onclose = () => {
+  ws.onclose = () => {
     State.wsConnected = false;
+    if (!State.isLoggedIn) return;
 
-    // Cập nhật UI: chấm đỏ + thông báo
     if (dot) dot.className = "ws-dot error";
     if (label) label.textContent = "Mất kết nối — thử lại...";
 
-    console.warn("[WS] Closed, retry in 3s");
-    setTimeout(connectWS, 3000); // Gọi lại connectWS() sau 3 giây
+    State._wsRetryTimer = setTimeout(connectWS, 3000);
   };
 
-  /* 
-     onerror — Lỗi kết nối WebSocket (network error, refused...)
-     Chỉ cập nhật UI, không cần retry vì onclose sẽ tự gọi sau đó.
-  */
-  State.ws.onerror = () => {
+  ws.onerror = () => {
     if (dot) dot.className = "ws-dot error";
     if (label) label.textContent = "Lỗi kết nối";
-    // Không cần setTimeout ở đây — onerror luôn đi kèm onclose
   };
 }
 
-/* 
-   sendWS(msg)
-   Gửi lệnh điều khiển từ browser đến ESP32 qua WebSocket.
-
-   Ví dụ sử dụng:
-     sendWS({ cmd: "setPump", value: true  })  → bật bơm
-     sendWS({ cmd: "setFan",  value: false })  → tắt quạt
-     sendWS({ cmd: "setMode", value: "AUTO" }) → chuyển chế độ tự động
-
-   ESP32 nhận → handleBrowserMessage() → xRpcCommandQueue → thực thi
-*/
 function sendWS(msg) {
   if (State.ws && State.ws.readyState === WebSocket.OPEN) {
-    // Kết nối đang mở → gửi bình thường
     State.ws.send(JSON.stringify(msg));
     console.log("[WS→ESP32]", msg);
-  } else {
-    // Chưa kết nối → thông báo lỗi cho người dùng
-    showToast("⚠ Chưa kết nối ESP32", true);
+    return true;
   }
+  // Fallback qua REST POST /api/control nếu WS vừa rớt tạm thời
+  fetch("/api/control", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(msg),
+  })
+    .then((r) => {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+    })
+    .catch(() => {
+      showToast("⚠ Chưa kết nối ESP32", true);
+    });
+  return false;
 }

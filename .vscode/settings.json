@@ -282,7 +282,10 @@
     "C:/Users/ASUS/.platformio/packages/framework-arduinoespressif32/libraries/WiFiProv/src",
     ""
   ],
-  "C_Cpp_Runner.includeSearch": ["*", "**/*"],
+  "C_Cpp_Runner.includeSearch": [
+    "*",
+    "**/*"
+  ],
   "C_Cpp_Runner.excludeSearch": [
     "**/build",
     "**/build/**",
@@ -297,6 +300,6 @@
   "C_Cpp_Runner.showCompilationTime": false,
   "C_Cpp_Runner.useLinkTimeOptimization": false,
   "C_Cpp_Runner.msvcSecureNoWarnings": false,
-  "liveServer.settings.multiRootWorkspaceName": "Project Greenhouse IOT",
-  "cmake.sourceDirectory": "C:/Users/ASUS/Desktop/Project Greenhouse IOT/lib/AsyncTCP"
+  "liveServer.settings.multiRootWorkspaceName": "Cleanroom Bio-Chamber Edge-AI",
+  "terminal.integrated.stickyScroll.enabled": false
 }

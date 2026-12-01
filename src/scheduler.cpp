@@ -184,7 +184,23 @@ void SCH_Dispatch_Tasks(void)
             (*SCH_tasks_G[0].pTask)();
 
         portENTER_CRITICAL(&timerMux);                      // ← lock lại khi thao tác task list
-        SCH_tasks_G[0].RunMe--;
+        // Khấu trừ ngay phần thời gian trôi qua trong lúc pTask() vừa thực thi cho các task còn lại
+        uint32_t extraElapsed = elapsed_time;
+        elapsed_time = 0;
+        for (uint32_t m = 1; m < task_count; m++)
+        {
+            if (SCH_tasks_G[m].Delay > extraElapsed)
+            {
+                SCH_tasks_G[m].Delay -= extraElapsed;
+            }
+            else
+            {
+                SCH_tasks_G[m].Delay = 0;
+                SCH_tasks_G[m].RunMe = 1;
+            }
+        }
+
+        SCH_tasks_G[0].RunMe = 0;
         if (SCH_tasks_G[0].Period == 0)
         {
             portEXIT_CRITICAL(&timerMux);

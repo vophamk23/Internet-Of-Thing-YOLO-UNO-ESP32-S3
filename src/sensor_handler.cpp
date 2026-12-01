@@ -110,9 +110,84 @@ DateTime getRTCTime()
     return DateTime(F(__DATE__), F(__TIME__)) + TimeSpan(sec);
 }
 
+#if USE_MODBUS_RS485
+// ============================================================================
+// ĐỌC NHANH MODBUS RTU FC03 (TIMEOUT NGẮN 80ms + CRC16 CHUẨN CÔNG NGHIỆP)
+// Tránh lỗi ModbusMaster mặc định chờ cứng 2000ms làm khựng Scheduler Core 1
+// ============================================================================
+static uint16_t calcModbusCRC16(const uint8_t *buf, size_t len)
+{
+    uint16_t crc = 0xFFFF;
+    for (size_t pos = 0; pos < len; pos++)
+    {
+        crc ^= (uint16_t)buf[pos];
+        for (int i = 0; i < 8; i++)
+        {
+            if (crc & 0x0001)
+                crc = (crc >> 1) ^ 0xA001;
+            else
+                crc >>= 1;
+        }
+    }
+    return crc;
+}
+
+static bool readModbusTempHumiFast(float &outTemp, float &outHumi, uint32_t timeoutMs = 80)
+{
+    while (s_rs485Serial.available())
+        s_rs485Serial.read();
+
+    uint8_t req[8] = {
+        (uint8_t)RS485_SLAVE_ID,
+        0x03,
+        (uint8_t)((RS485_REG_HUMI >> 8) & 0xFF),
+        (uint8_t)(RS485_REG_HUMI & 0xFF),
+        0x00,
+        0x02,
+        0x00,
+        0x00};
+    uint16_t crc = calcModbusCRC16(req, 6);
+    req[6] = (uint8_t)(crc & 0xFF);
+    req[7] = (uint8_t)((crc >> 8) & 0xFF);
+
+    s_rs485Serial.write(req, sizeof(req));
+    s_rs485Serial.flush();
+
+    uint8_t resp[9];
+    size_t idx = 0;
+    uint32_t t0 = millis();
+    while (idx < sizeof(resp) && (millis() - t0) < timeoutMs)
+    {
+        if (s_rs485Serial.available())
+        {
+            resp[idx++] = (uint8_t)s_rs485Serial.read();
+        }
+        else
+        {
+            delay(1);
+        }
+    }
+
+    if (idx < sizeof(resp))
+        return false;
+    if (resp[0] != RS485_SLAVE_ID || resp[1] != 0x03 || resp[2] != 0x04)
+        return false;
+
+    uint16_t rxCrc = (uint16_t)resp[7] | ((uint16_t)resp[8] << 8);
+    if (calcModbusCRC16(resp, 7) != rxCrc)
+        return false;
+
+    uint16_t rawHumi = ((uint16_t)resp[3] << 8) | resp[4];
+    int16_t rawTemp = (int16_t)(((uint16_t)resp[5] << 8) | resp[6]);
+    outHumi = rawHumi / 10.0f;
+    outTemp = rawTemp / 10.0f;
+    return true;
+}
+#endif
+
 // ============================================================================
 // HÀM ĐỌC CẢM BIẾN NHIỆT ĐỘ & ĐỘ ẨM KHÔNG KHÍ (TÍCH HỢP ĐA GIAO THỨC & FAIL-SAFE)
-// - Kênh chính: Cảm biến Modbus RS485 công nghiệp (RTU Function Code 03)
+// - Kênh chính: Cảm biến Modbus RS485 công nghiệp (timeout 80ms + Smart Backoff 15s)
 // - Dự phòng song song: Cảm biến I2C DHT20 (0x38) / DHT11 (1-Wire)
 // - Đồng bộ liên nhân an toàn luồng: Khóa SemaphoreMutex SENSOR_LOCK()
 // ============================================================================
@@ -123,27 +198,29 @@ void readDHT()
     bool readSuccess = false;
 
 #if USE_MODBUS_RS485
-    // ------------------------------------------------------------------------
-    // [ƯU TIÊN 1] Đọc cảm biến công nghiệp Modbus RS485
-    // - Chuẩn giao thức: Modbus RTU qua bus vi sai RS485 (UART1: RX=GPIO44, TX=GPIO43)
-    // - Function Code: 03 (Read Holding Registers)
-    // - Địa chỉ bắt đầu: RS485_REG_HUMI (0), số lượng đọc: 2 thanh ghi 16-bit
-    // ------------------------------------------------------------------------
-    uint8_t result = s_modbusNode.readHoldingRegisters(RS485_REG_HUMI, 2);
-    if (result == s_modbusNode.ku8MBSuccess)
-    {
-        // Thanh ghi 0: Độ ẩm tương đối (%RH) - Độ phân giải 0.1% (Ví dụ: 654 -> 65.4%RH)
-        humi = (uint16_t)s_modbusNode.getResponseBuffer(0) / 10.0f;
+    static uint8_t s_rs485FailStreak = 0;
+    static unsigned long s_lastRs485ProbeMs = 0;
+    unsigned long nowMs = millis();
 
-        // Thanh ghi 1: Nhiệt độ không khí (°C) - Ép kiểu int16_t để xử lý cả nhiệt độ âm
-        temp = (int16_t)s_modbusNode.getResponseBuffer(1) / 10.0f;
-
-        readSuccess = true;
-    }
-    else
+    // Nếu RS485 đang offline (>=2 lần timeout liên tiếp), chỉ dò lại mỗi 15 giây
+    bool shouldProbeRs485 = (s_rs485FailStreak < 2) || (nowMs - s_lastRs485ProbeMs >= 15000UL);
+    if (shouldProbeRs485)
     {
-        // Ghi log mã lỗi Modbus (0x02: Illegal Address, 0xE2: Timeout,...) và tự động kích hoạt Fail-Safe
-        Serial.printf("[SENSOR] Modbus RS485 read error (0x%02X) -> Tự động chuyển Fallback sang DHT20\n", result);
+        s_lastRs485ProbeMs = nowMs;
+        if (readModbusTempHumiFast(temp, humi, 80))
+        {
+            if (s_rs485FailStreak >= 2)
+                Serial.println("[SENSOR] Modbus RS485 reconnected -> Ưu tiên kênh RS485");
+            s_rs485FailStreak = 0;
+            readSuccess = true;
+        }
+        else
+        {
+            if (s_rs485FailStreak < 10)
+                s_rs485FailStreak++;
+            if (s_rs485FailStreak == 2)
+                Serial.println("[SENSOR] Modbus RS485 offline -> Chuyển sang DHT20 (dò lại RS485 mỗi 15s)");
+        }
     }
 #endif
 
@@ -154,20 +231,37 @@ void readDHT()
     if (!readSuccess)
     {
 #if USE_DHT20
+        // DHT20 yêu cầu tối thiểu 1000ms giữa 2 lần đo; bỏ qua nhịp lẻ 500ms để không bị lỗi -7
+        static unsigned long s_lastDht20ReadMs = 0;
+        static uint8_t retryCount = 0;
+        unsigned long dhtNowMs = millis();
+        if (s_lastDht20ReadMs != 0 && (dhtNowMs - s_lastDht20ReadMs < 1050UL))
+        {
+            return;
+        }
+        s_lastDht20ReadMs = dhtNowMs;
+
         // Đọc cảm biến số DHT20 qua bus I2C nội bộ (Địa chỉ 0x38, SDA=11, SCL=12)
         int status = s_dht20.read();
+        if (status == DHT20_ERROR_LASTREAD)
+        {
+            return;
+        }
         temp = s_dht20.getTemperature();
         humi = s_dht20.getHumidity();
 
         // Kiểm tra tính toàn vẹn tín hiệu: mã lỗi, giá trị NaN hoặc cụm [0.0, 0.0] do treo bus I2C
         if (status != 0 || isnan(temp) || isnan(humi) || (temp == 0.0f && humi == 0.0f))
         {
-            g_dhtError = true;
-            Serial.printf("[SENSOR] DHT20 read FAILED (status=%d) -> Giữ nguyên giá trị an toàn trước đó\n", status);
+            if (++retryCount >= 2)
+            {
+                g_dhtError = true;
+            }
+            Serial.printf("[SENSOR] DHT20 read FAILED (status=%d, retry=%u) -> Giữ nguyên giá trị an toàn trước đó\n",
+                          status, retryCount);
 
-            // Tự phục hồi bus I2C (I2C Bus Recovery) nếu bị treo tín hiệu
-            static uint8_t retryCount = 0;
-            if (++retryCount >= 3)
+            // Tự phục hồi bus I2C (I2C Bus Recovery) nếu lỗi liên tiếp >= 3 lần
+            if (retryCount >= 3)
             {
                 Wire.begin(SDA_PIN, SCL_PIN);
                 s_dht20.begin();
@@ -175,6 +269,7 @@ void readDHT()
             }
             return;
         }
+        retryCount = 0;
 #else
         // Dự phòng cho cảm biến 1 dây DHT11 / DHT22
         temp = s_dht.readTemperature();
@@ -235,11 +330,24 @@ void readLightSensor()
 // ==================== MAP ADC -> % ĐỘ ẨM GIÁ THỂ ====================
 static float mapSoilADC(int adcValue)
 {
-    int clamped = constrain(adcValue, SOIL_ADC_WET, SOIL_ADC_DRY);
-    float moisture = ((float)(SOIL_ADC_DRY - clamped) /
-                      (float)(SOIL_ADC_DRY - SOIL_ADC_WET)) *
-                     100.0f;
-    return constrain(moisture, 0.0f, 100.0f);
+    if (SOIL_ADC_WET > SOIL_ADC_DRY)
+    {
+        // Chuẩn cảm biến độ ẩm đất OhStem Yolo Kit (thuận chiều: khô = 0, càng ướt ADC càng tăng)
+        int clamped = constrain(adcValue, SOIL_ADC_DRY, SOIL_ADC_WET);
+        float moisture = ((float)(clamped - SOIL_ADC_DRY) /
+                          (float)(SOIL_ADC_WET - SOIL_ADC_DRY)) *
+                         100.0f;
+        return constrain(moisture, 0.0f, 100.0f);
+    }
+    else
+    {
+        // Dự phòng cho cảm biến điện dung ngược chiều (khô = ADC cao, ướt = ADC thấp)
+        int clamped = constrain(adcValue, SOIL_ADC_WET, SOIL_ADC_DRY);
+        float moisture = ((float)(SOIL_ADC_DRY - clamped) /
+                          (float)(SOIL_ADC_DRY - SOIL_ADC_WET)) *
+                         100.0f;
+        return constrain(moisture, 0.0f, 100.0f);
+    }
 }
 
 // ==================== ĐỌC ĐỘ ẨM GIÁ THỂ (ADC + BỘ LỌC EMA) ====================

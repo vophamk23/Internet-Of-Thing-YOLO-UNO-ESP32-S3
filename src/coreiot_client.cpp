@@ -85,17 +85,31 @@ static void onMqttMessage(char *topic, byte *payload, unsigned int length)
     if (!method)
         return;
 
-    // 1. Điều khiển Bơm phun sương tạo ẩm
+    // 1. Điều khiển Bơm phun sương tạo ẩm (chỉ cho phép khi ở MANUAL)
     if (strcmp(method, "setPump") == 0)
     {
+        if (g_autoMode)
+        {
+            sendRpcResponse(requestId, method, false, "reason", "AUTO_LOCKED");
+            iotBridge_sendTelemetry();
+            Serial.println("[CoreIoT] Ignored setPump - system is locked in AUTO mode");
+            return;
+        }
         bool state = doc["params"].as<bool>();
         RpcPacket_t pkt = {state ? RPC_PUMP_ON : RPC_PUMP_OFF};
         xQueueSend(xRpcCommandQueue, &pkt, 0);
         sendRpcResponse(requestId, method, true, "pump", state ? "ON" : "OFF");
     }
-    // 2. Điều khiển Quạt đối lưu phòng sạch
+    // 2. Điều khiển Quạt đối lưu phòng sạch (chỉ cho phép khi ở MANUAL)
     else if (strcmp(method, "setFan") == 0)
     {
+        if (g_autoMode)
+        {
+            sendRpcResponse(requestId, method, false, "reason", "AUTO_LOCKED");
+            iotBridge_sendTelemetry();
+            Serial.println("[CoreIoT] Ignored setFan - system is locked in AUTO mode");
+            return;
+        }
         bool state = doc["params"].as<bool>();
         RpcPacket_t pkt = {state ? RPC_FAN_ON : RPC_FAN_OFF};
         xQueueSend(xRpcCommandQueue, &pkt, 0);
@@ -250,10 +264,12 @@ void coreiot_task(void *pvParameters)
     int port = atoi(CORE_IOT_PORT);
     if (port <= 0) port = 1883;
 
+    s_wifiClient.setTimeout(2); // Giới hạn TCP connect tối đa 2s để không làm khựng WebServer trên Core 0
     s_mqttClient.setServer(CORE_IOT_SERVER, port);
     s_mqttClient.setCallback(onMqttMessage);
     s_mqttClient.setKeepAlive(30);
-    s_mqttClient.setBufferSize(512);
+    s_mqttClient.setSocketTimeout(2);
+    s_mqttClient.setBufferSize(768);
 
     unsigned long lastReconnectAttempt = 0;
 
@@ -267,8 +283,8 @@ void coreiot_task(void *pvParameters)
 
         unsigned long now = millis();
 
-        // Tự động kết nối lại nếu rớt mạng
-        if (!s_mqttClient.connected() && (now - lastReconnectAttempt >= 5000))
+        // Tự động kết nối lại nếu rớt mạng (giãn cách 12s để không chiếm băng thông Core 0 khi mất Internet)
+        if (!s_mqttClient.connected() && (now - lastReconnectAttempt >= 12000))
         {
             lastReconnectAttempt = now;
             mqttReconnect();

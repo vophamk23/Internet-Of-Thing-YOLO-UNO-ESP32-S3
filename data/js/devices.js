@@ -72,7 +72,7 @@ function renderDeviceGrid() {
       <div class="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center text-primary">
         <span class="material-symbols-outlined text-4xl">add_circle</span>
       </div>
-      <p class="font-serif text-xl text-on-surface">Đăng ký thiết bị đầu tiên</p>
+      <p class="card-title">Đăng ký thiết bị đầu tiên</p>
       <p class="text-on-surface-variant text-sm">Nhấn để thêm cảm biến hoặc thiết bị điều khiển</p>
     </div>`;
     return;
@@ -100,7 +100,7 @@ function deviceCard(d) {
       </div>
       ${onlineBadge}
     </div>
-    <h4 class="font-serif text-xl mb-1 group-hover:text-primary transition-colors">${d.name}</h4>
+    <h4 class="card-title mb-1 group-hover:text-primary transition-colors">${d.name}</h4>
     <p class="text-sm text-on-surface-variant/70 mb-4">Loại: ${d.type}</p>
     <div class="bg-surface-container-low rounded-xl p-3 flex justify-between items-center">
       <div>

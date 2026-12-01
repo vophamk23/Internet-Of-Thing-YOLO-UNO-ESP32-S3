@@ -82,8 +82,11 @@ class LocalIoTGatewayCore:
 
         # Trạng thái kết nối
         self.esp32_connected = False
+        self.connection_type = "SIMULATED"
         self.coreiot_connected = False
         self.simulation_mode = False
+        self._poll_fail_streak = 0
+        self._serial_lock = threading.Lock()
 
         # Cấu hình nạp tự động
         self.config = self.load_config()
@@ -195,6 +198,49 @@ class LocalIoTGatewayCore:
             self.coreiot_connected = False
             self.log(f"[COREIOT MQTT] Lỗi khởi tạo: {e}")
 
+    def set_actuator(self, target: str, state: bool) -> bool:
+        """
+        Điều khiển xác định (idempotent) xuống ESP32-S3 qua Serial hoặc HTTP fallback.
+        Không bao giờ bắn đúp cả Serial lẫn HTTP cùng lúc.
+        """
+        char_cmd = None
+        http_payload = None
+
+        if target in ("pump", "fan") and self.telemetry.get("autoMode", True):
+            self.log("[LOCKED] Đang ở chế độ AUTO — từ chối lệnh bật/tắt thủ công (hãy chuyển sang MANUAL trước)")
+            return False
+
+        if target == "pump":
+            self.telemetry["pumpState"] = bool(state)
+            char_cmd = "1" if state else "0"
+            http_payload = {"cmd": "setPump", "value": bool(state)}
+        elif target == "fan":
+            self.telemetry["fanState"] = bool(state)
+            char_cmd = "2" if state else "3"
+            http_payload = {"cmd": "setFan", "value": bool(state)}
+        elif target == "mode":
+            self.telemetry["autoMode"] = bool(state)
+            char_cmd = "U" if state else "M"
+            http_payload = {"cmd": "setMode", "value": "AUTO" if state else "MANUAL"}
+        else:
+            return False
+
+        # Ưu tiên 1: Nếu cổng USB-CDC Serial đang mở -> gửi mã lệnh 1 byte xác định
+        if self.ser and self.ser.is_open and char_cmd:
+            return self.send_command_to_esp32(char_cmd)
+
+        # Ưu tiên 2: Nếu không cắm cáp Serial -> gửi qua Wi-Fi HTTP REST
+        if http_payload and REQUESTS_AVAILABLE and not self.simulation_mode:
+            try:
+                base_url = f"http://{self.config['esp32_ip']}/api/control"
+                if target in ("pump", "fan") and state:
+                    requests.post(base_url, json={"cmd": "setMode", "value": "MANUAL"}, timeout=1.5)
+                res = requests.post(base_url, json=http_payload, timeout=1.5)
+                return res.status_code == 200
+            except Exception as e:
+                self.log(f"[HTTP CONTROL WARN] {e}")
+        return False
+
     def handle_coreiot_rpc(self, topic: str, payload_str: str):
         """
         Nhận lệnh RPC từ CoreIOT và phân phối xuống mạng local ESP32-S3.
@@ -206,29 +252,13 @@ class LocalIoTGatewayCore:
             method = data.get("method")
             params = data.get("params")
 
-            cmd_sent = None
             if method == "setPump":
-                val = bool(params)
-                self.telemetry["pumpState"] = val
-                cmd_sent = {"cmd": "setPump", "value": val}
-                self.send_command_to_esp32("p")
+                self.set_actuator("pump", bool(params))
             elif method == "setFan":
-                val = bool(params)
-                self.telemetry["fanState"] = val
-                cmd_sent = {"cmd": "setFan", "value": val}
-                self.send_command_to_esp32("f")
+                self.set_actuator("fan", bool(params))
             elif method == "setMode":
                 is_auto = (params is True or str(params).upper() == "AUTO")
-                self.telemetry["autoMode"] = is_auto
-                cmd_sent = {"cmd": "setMode", "value": "AUTO" if is_auto else "MANUAL"}
-                self.send_command_to_esp32("a")
-
-            if cmd_sent and REQUESTS_AVAILABLE and not self.simulation_mode:
-                try:
-                    url = f"http://{self.config['esp32_ip']}/api/control"
-                    requests.post(url, json=cmd_sent, timeout=1.5)
-                except Exception:
-                    pass
+                self.set_actuator("mode", is_auto)
 
             # Phản hồi hoàn tất RPC về CoreIOT Cloud
             resp_topic = f"v1/devices/me/rpc/response/{req_id}"
@@ -301,24 +331,41 @@ class LocalIoTGatewayCore:
         # 0. Thử đọc trực tiếp qua Modbus RS485 nếu bật
         if MINIMALMODBUS_AVAILABLE and self.config.get("modbus_enabled", False):
             if self.poll_modbus_rs485():
+                self.connection_type = "MODBUS RS485"
+                self._poll_fail_streak = 0
                 return True
 
-        # 1. Thử qua Serial
+        # 1. Thử qua Serial (xóa buffer log cũ rồi quét tìm đúng dòng JSON '{...}')
         if self.ser and self.ser.is_open:
             try:
-                self.ser.write(b"j\n")
-                line = self.ser.readline().decode("utf-8", errors="ignore").strip()
-                if line.startswith("{") and line.endswith("}"):
-                    d = json.loads(line)
-                    self.update_telemetry(d)
-                    self.esp32_connected = True
-                    return True
+                with self._serial_lock:
+                    self.ser.reset_input_buffer()
+                    self.ser.write(b"j")
+                    self.ser.flush()
+                    deadline = time.time() + 0.85
+                    while time.time() < deadline:
+                        raw = self.ser.readline()
+                        if not raw:
+                            break
+                        line = raw.decode("utf-8", errors="ignore").strip()
+                        if line.startswith("{") and line.endswith("}"):
+                            d = json.loads(line)
+                            self.update_telemetry(d)
+                            self.esp32_connected = True
+                            self.connection_type = "USB-CDC 115200"
+                            self._poll_fail_streak = 0
+                            return True
             except Exception as e:
                 self.log(f"[SERIAL POLL ERROR] {e}")
+                try:
+                    self.ser.close()
+                except Exception:
+                    pass
+                self.ser = None
                 self.esp32_connected = False
 
         # 2. Thử qua WiFi REST API: http://<esp32_ip>/api/status
-        if REQUESTS_AVAILABLE and not self.ser:
+        if REQUESTS_AVAILABLE and not (self.ser and self.ser.is_open):
             try:
                 url = f"http://{self.config['esp32_ip']}/api/status"
                 res = requests.get(url, timeout=1.8)
@@ -326,12 +373,17 @@ class LocalIoTGatewayCore:
                     d = res.json()
                     self.update_telemetry(d)
                     self.esp32_connected = True
+                    self.connection_type = f"WIFI HTTP ({self.config['esp32_ip']})"
+                    self._poll_fail_streak = 0
                     return True
             except Exception:
-                self.esp32_connected = False
+                pass
 
-        # 3. Chế độ Mô phỏng (Simulation) nếu chưa cắm phần cứng
-        if self.simulation_mode or not self.esp32_connected:
+        # 3. Chỉ chuyển sang Simulation sau 3 chu kỳ mất phản hồi liên tiếp (tránh nhấp nháy giả lập)
+        self._poll_fail_streak += 1
+        if self.simulation_mode or not self.esp32_connected or self._poll_fail_streak >= 3:
+            self.esp32_connected = False
+            self.connection_type = "SIMULATED"
             self.generate_simulated_sample()
             return True
 
@@ -345,6 +397,14 @@ class LocalIoTGatewayCore:
         self.telemetry["pumpState"] = bool(d.get("pumpState", d.get("pump", self.telemetry["pumpState"])))
         self.telemetry["fanState"] = bool(d.get("fanState", d.get("fan", self.telemetry["fanState"])))
         self.telemetry["autoMode"] = bool(d.get("autoMode", True))
+        if "anomalyScore" in d:
+            self.telemetry["anomalyScore"] = float(d["anomalyScore"])
+        if "isAnomaly" in d:
+            self.telemetry["isAnomaly"] = bool(d["isAnomaly"])
+        if "anomalyType" in d:
+            self.telemetry["anomalyType"] = str(d["anomalyType"])
+        if "onlineAccuracy" in d:
+            self.telemetry["onlineAccuracy"] = float(d["onlineAccuracy"])
 
     def generate_simulated_sample(self):
         import random
@@ -353,13 +413,17 @@ class LocalIoTGatewayCore:
         self.telemetry["soilMoisture"] = round(max(20.0, min(80.0, self.telemetry["soilMoisture"] - 0.05)), 1)
         self.telemetry["lightLux"] = round(720.0 + random.uniform(-15, 15), 0)
 
-    def send_command_to_esp32(self, cmd_char: str):
+    def send_command_to_esp32(self, cmd_char: str) -> bool:
         if self.ser and self.ser.is_open and cmd_char:
             try:
-                self.ser.write(cmd_char.encode("utf-8"))
-                self.log(f"[LỆNH ĐIỀU KHIỂN LOCAL] Gửi '{cmd_char}' tới ESP32")
+                with self._serial_lock:
+                    self.ser.write(cmd_char.encode("utf-8"))
+                    self.ser.flush()
+                self.log(f"[LỆNH ĐIỀU KHIỂN LOCAL] Gửi mã '{cmd_char}' tới ESP32")
+                return True
             except Exception as e:
                 self.log(f"[SERIAL SEND ERROR] {e}")
+        return False
 
     # =========================================================================
     # VÒNG LẶP CHÍNH CỦA GATEWAY & FOG AI ENGINE

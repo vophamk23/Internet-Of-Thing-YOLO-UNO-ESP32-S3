@@ -32,7 +32,7 @@ Hệ thống IoT công nghiệp 3 tầng (**Edge – Fog – Cloud**) tích hợ
 | **Đồng bộ liên nhân (IPC)** | `xQueue` (`xTelemetryQueue`, `xRpcCommandQueue`), `SemaphoreHandle_t` (`g_sensorMutex`), `EventGroup` (`xWiFiEventGroup`) | Trao đổi snapshot dữ liệu & hàng đợi lệnh RPC không chặn, an toàn đa luồng giữa 2 nhân. |
 | **Cảm biến & Bus công nghiệp** | **Modbus RTU RS485** (`ModbusMaster@^2.0.1` trên UART1 `9600 bps`), **I2C Bus** (`DHT20`, `RTClib DS3231`, `LCD 1602`), **ADC1 12-bit + Lọc EMA** ($\alpha = 0{,}2$) | Ưu tiên đầu dò RS485 công nghiệp, tự động **Fail-Safe sang `DHT20`** khi đứt cáp/timeout; chọn **ADC1** để không xung đột Wi-Fi; đồng bộ giờ **NTP $\leftrightarrow$ DS3231 RTC**. |
 | **Edge AI / TinyML** | **TensorFlow / Keras** $\rightarrow$ **TFLite FlatBuffer** (`dht_anomaly_model.h`, `1.836 bytes`) + **C++32-bit Static Forward Pass** + **NOAA Heat Index** + **Decision Forest (4 cây)** | Suy luận MLP `2 → 8 (ReLU) → 1 (Sigmoid)` cấp phát tĩnh (`malloc`-free) ngay trên ESP32-S3 với độ trễ **`~50 µs`**, kết hợp đạo hàm vật lý ($\Delta T/\Delta t, \Delta RH/\Delta t$). |
-| **Embedded Web Server & OTA** | **ESPAsyncWebServer**, **AsyncTCP**, **LittleFS** (`~3,94 MB`), **ArduinoJson 6**, **ElegantOTA** (`3.1.7`) | Giao diện **BioChamber Orbit SPA** (`10` trang HTML, `13` module JS ES6, **Chart.js 4.4**, **OpenWeather API**, xuất `biochamber_logs.csv`), WebSocket `1 Hz` và nạp Dual-OTA (`app0`/`app1`) tại `/update`. |
+| **Embedded Web Server & OTA** | **ESPAsyncWebServer**, **AsyncTCP**, **LittleFS** (`~3,94 MB`), **ArduinoJson 6**, **ElegantOTA** (`3.1.7`) | Giao diện **BioChamber Orbit SPA** (`10` trang HTML, `14` module JS ES6, **Chart.js 4.4 + Offline Canvas**, **OpenWeather API**, xuất `biochamber_logs.csv`), WebSocket `1 Hz` và nạp Dual-OTA (`app0`/`app1`) tại `/update`. |
 | **Tầng Fog Gateway & AI** | **Python 3** đa luồng (`threading`), `paho-mqtt`, `pyserial`, `requests`, `NumPy`, `minimalmodbus` (tùy chọn), **Tkinter Dark Mode (`BIO-SCADA`)** | Thu thập kép **RS485 / USB-CDC Serial / Wi-Fi HTTP REST / Simulation**, chạy **Z-Score + Inverse Coupling Anomaly**, hồi quy **OLS (`np.polyfit`)** dự báo `+30 phút`, khuyến nghị **Smart Mist AI**. |
 | **Tầng Cloud** | **CoreIOT (ThingsBoard Platform)** qua **MQTT v3.1.1** (`PubSubClient` / `paho-mqtt`, TCP `1883`) | Xác thực Access Token, lưu Telemetry dài hạn, **RuleChain** phát Alarm tự động và **Two-Way RPC** điều khiển từ xa. |
 
@@ -96,10 +96,10 @@ Chạy trong lớp `GatewayAIEngine(window_size=20)` trên trạm Gateway:
 | :--- | :--- | :--- | :--- | :--- |
 | **Cảm biến RS485 (`MAX485`)** | Nhiệt độ & Độ ẩm không khí buồng sạch | `GPIO44` (RX1), `GPIO43` (TX1) | UART1 / Modbus RTU | Slave ID `4`, `9600 bps` 8N1, Reg `0` (`RH`) & `1` (`T`) |
 | **Cảm biến `DHT20`** | Cảm biến vi khí hậu dự phòng Fail-Safe | `0x38` (`SDA=GPIO11`, `SCL=GPIO12`) | I2C Bus | Tự động chuyển sang DHT20 khi RS485 Timeout |
-| **Cảm biến ẩm điện dung** | Độ ẩm phôi / giá thể (JSON: `soilMoisture`) | `GPIO1` (`A0`) | ADC1 12-bit | Trung bình `5` mẫu (`3900` khô – `2200` ướt) + EMA ($\alpha = 0{,}2$) |
+| **Cảm biến ẩm giá thể (Yolo Kit)** | Độ ẩm phôi / giá thể (JSON: `soilMoisture`) | `GPIO1` (`A0`) | ADC1 12-bit | Trung bình `5` mẫu (`0` khô – `2600` ướt trên `3,3V`) + EMA ($\alpha = 0{,}2$) |
 | **Quang trở `LDR`** | Cường độ sáng chu kỳ sinh học (`Photoperiod`) | `GPIO2` (`A1`) | ADC1 12-bit | Trung bình `5` mẫu; ngưỡng sáng thấp `< 500 lux` |
-| **`DS3231 RTC` & `LCD 1602`** | Đồng hồ thời gian thực & hiển thị tại chỗ | `0x68` (RTC), `0x21`/`0x27` (LCD) | I2C Bus | `4` trang LCD (`Vi khí hậu`, `Giá thể/Sáng`, `Trạng thái`, `Edge AI`), xoay vòng `5 s` |
-| **Relay Bơm phun sương** | Bơm phun sương tạo ẩm buồng sạch | `GPIO7` (`D4`) | GPIO Digital (**Active-LOW**) | Watchdog tối đa `120 s`, khóa nghỉ `30 s` |
+| **`DS3231 RTC` & `LCD 1602`** | Đồng hồ thời gian thực & hiển thị tại chỗ | `0x68` (RTC), `0x21`/`0x27` (LCD) | I2C Bus | `4` trang LCD (`Vi khí hậu`, `Giá thể/Sáng`, `Trạng thái + IP`, `Edge AI`), xoay vòng `5 s` |
+| **Relay Bơm phun sương (OhStem)** | Bơm phun sương tạo ẩm buồng sạch | `GPIO6` (`D3`) / `GPIO7` (`D4`) | GPIO Digital (**Active-HIGH**) | Cổng Grove `D3-D4`; Watchdog tối đa `120 s`, khóa nghỉ `30 s` |
 | **Quạt đối lưu buồng sạch** | Quạt đối lưu / giải nhiệt tuần hoàn | `GPIO8` (`D5`) | GPIO Digital | Hysteresis: Bật `>= 32°C`, Tắt `< 31°C` (+ AI trigger) |
 | **NeoPixel WS2812B & LED** | Đèn chỉ thị trạng thái & Bio-LED | `GPIO45` (RGB), `GPIO48` (`D13`) | Single-Wire / GPIO | Chỉ thị nhiệt cực đoan `>= 36°C`, bơm chạy, lỗi cảm biến |
 | **Cụm 3 nút nhấn vật lý** | `Mode` / `Mist Pump` / `Airflow Fan` | `GPIO17` (`D8`), `GPIO18` (`D9`), `GPIO21` (`D10`) | `INPUT_PULLUP` | Quét mỗi `50 ms`, chống dội phím |
@@ -110,7 +110,7 @@ Chạy trong lớp `GatewayAIEngine(window_size=20)` trên trạm Gateway:
 - **Luật điều khiển & Fail-Safe (`src/actuator_handler.cpp`):**
   - **Bơm phun sương (Hysteresis):** Bật khi `soilMoisture < 30%`, ngắt khi `soilMoisture >= 65%` (mặc định). Tự động kích hoạt **Smart Mist Skip** hoãn phun khi độ ẩm buồng `RH > 85%` để tránh ngưng tụ nước/nhiễm tạp.
   - **Pump Watchdog & Cooldown:** Cưỡng bức ngắt nếu chạy liên tục vượt `120 s` (phòng tuột cảm biến/cạn nước) và ép nghỉ giải nhiệt `30 s` giữa các chu kỳ.
-  - **Lịch phun tuần theo DS3231 RTC:** Hỗ trợ tối đa `8` khung giờ (`MAX_SCHEDULES = 8`) lưu bền vững trên LittleFS `/schedules.dat`, thời lượng mỗi phiên `1..120 s`.
+  - **Lịch phun tuần theo DS3231 RTC / NTP:** Hỗ trợ tối đa `8` khung giờ (`MAX_SCHEDULES = 8`) lưu bền vững trên LittleFS `/schedules.dat`, thời lượng mỗi phiên `1..120 phút`.
   - **Điều khiển khẩn cấp từ AI:** Ngắt an toàn khi phát hiện `FLAME_TAMPER`; hỗ trợ lệnh nối tiếp gỡ lỗi qua Serial `115200 bps`: `'a'` (AUTO/MANUAL), `'p'` (bơm), `'f'` (quạt), `'n'` (trang LCD), `'s'` (in thông số), `'j'` (xuất 1 dòng JSON telemetry).
 
 
@@ -169,7 +169,7 @@ Chạy trong lớp `GatewayAIEngine(window_size=20)` trên trạm Gateway:
 ## 7. Cấu trúc mã nguồn
 
 ```text
-cleanroom-biochamber-edge-ai/
+Cleanroom-BioChamber-Edge-AI/
 ├── platformio.ini                 # Cấu hình PlatformIO (yolo_uno & esp32dev, ElegantOTA, LittleFS)
 ├── partitions.csv                 # Bảng phân vùng Flash 8MB Dual-OTA (nvs, otadata, app0, app1, spiffs)
 ├── partitions_4mb.csv             # Bảng phân vùng dự phòng Flash 4MB Dual-OTA cho env esp32dev
@@ -195,7 +195,7 @@ cleanroom-biochamber-edge-ai/
 │   ├── index.html & css/          # Shell chính + bộ CSS offline-first (4 tệp)
 │   ├── image/                     # Hình ảnh Cleanroom Bio-Chamber tối ưu dung lượng cho Flash
 │   ├── partials/ & pages/         # 4 partials + 10 trang (Dashboard, Control, Charts, SmartLogic, Logs...)
-│   └── js/                        # 13 mô-đun JS (WebSocket, Chart.js, xuất CSV, cấu hình...)
+│   └── js/                        # 14 mô-đun JS (WebSocket, Chart.js + Offline Canvas, xuất CSV, cấu hình...)
 ├── gateway/                       # Tầng Fog Gateway Python & BIO-SCADA GUI
 │   ├── gateway_app.py             # Launcher chính (GUI mặc định hoặc --headless cho server/RPi)
 │   ├── gateway_core.py            # Đa luồng thu thập Modbus/Serial/HTTP <-> MQTT CoreIOT & RPC
@@ -215,8 +215,8 @@ cleanroom-biochamber-edge-ai/
 ### 8.1. Biên dịch & Nạp Firmware + Web SPA (`ESP32-S3`)
 Yêu cầu cài đặt **PlatformIO CLI** hoặc VS Code + PlatformIO IDE:
 ```bash
-git clone https://github.com/vophamk23/cleanroom-biochamber-edge-ai.git
-cd cleanroom-biochamber-edge-ai  # (hoặc cd ESP32-Smart-Greenhouse-Embedded-Web-Server trong workspace cục bộ)
+git clone -b assignment https://github.com/vophamk23/Internet-Of-Thing-YOLO-UNO-ESP32-S3.git Cleanroom-BioChamber-Edge-AI
+cd Cleanroom-BioChamber-Edge-AI
 
 # 1. Biên dịch Firmware (mặc định env yolo_uno)
 pio run -e yolo_uno

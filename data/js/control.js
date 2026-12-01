@@ -7,7 +7,7 @@
 
 function ctrlDevice(device, action) {
   if (State.data.autoMode) {
-    showToast("⚠ Chuyển sang chế độ THỦ CÔNG trước.", true);
+    showToast("⚠ Đang ở chế độ TỰ ĐỘNG — hãy chuyển sang THỦ CÔNG trước!", true);
     return;
   }
   const on = action === "on";

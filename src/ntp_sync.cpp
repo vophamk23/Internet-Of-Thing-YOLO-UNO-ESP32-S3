@@ -80,7 +80,7 @@ NTPSyncResult syncRTCfromNTP(uint8_t maxRetries, uint32_t timeoutMs)
         timeinfo.tm_min,
         timeinfo.tm_sec);
 
-    if (!g_rtc.begin())
+    if (g_rtcError)
     {
         Serial.printf("[NTP] ✓ Synced ESP32 internal RTC: %02d/%02d/%04d %02d:%02d:%02d (UTC+7, no DS3231)\n",
                       ntpTime.day(), ntpTime.month(), ntpTime.year(),

@@ -2,18 +2,29 @@
   Use case: Phân tích xu hướng cảm biến theo thời gian -->
 
 <!-- ═══════ CHARTS ═══════ -->
-<div id="page-charts" class="page p-8 space-y-8 max-w-7xl mx-auto">
+<div id="page-charts" class="page p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
+  <!-- ── Page Header ── -->
+  <div class="page-header">
+    <div>
+      <span class="page-eyebrow">Giám sát &amp; Phân tích</span>
+      <h3 class="page-title">Biểu đồ lịch sử</h3>
+      <p class="page-subtitle">
+        Theo dõi xu hướng nhiệt độ, độ ẩm không khí, độ ẩm giá thể và chu kỳ phun sương theo thời gian thực.
+      </p>
+    </div>
+  </div>
+
   <!-- ── Hero: Chart + Pump Activity ── -->
   <section class="grid grid-cols-12 gap-6">
     <!-- Main chart — col 9 -->
     <div
       class="col-span-12 lg:col-span-9 bg-white rounded-2xl p-8 shadow-sm border border-slate-100"
     >
-      <div class="flex justify-between items-end mb-8">
+      <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6">
         <div>
-          <h3 class="font-serif text-3xl text-primary">Xu hướng môi trường</h3>
-          <p class="text-on-surface-variant text-sm font-medium mt-1">
-            Phân tích đa chỉ số · Thời gian thực
+          <h4 class="card-title">Xu hướng môi trường</h4>
+          <p class="text-on-surface-variant text-xs font-medium mt-0.5">
+            Phân tích đa chỉ số · Cập nhật 1Hz
           </p>
         </div>
         <div class="flex bg-surface-container-low rounded-full p-1 gap-1">
@@ -56,28 +67,28 @@
     <div
       class="col-span-12 lg:col-span-3 bg-primary text-white rounded-2xl p-8 relative overflow-hidden shadow-xl flex flex-col justify-between"
     >
-      <!-- Background leaf texture -->
-      <div class="absolute inset-0 opacity-10 pointer-events-none">
+      <!-- Background texture (offline LittleFS) -->
+      <div class="absolute inset-0 opacity-15 pointer-events-none">
         <img
-          src="https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?w=400&q=60"
+          src="image/biochamber-bg.jpg"
           alt=""
-          class="w-full h-full object-cover mix-blend-overlay scale-150 rotate-12"
+          class="w-full h-full object-cover mix-blend-overlay scale-125"
+          onerror="this.style.display='none'"
         />
       </div>
       <div class="relative z-10">
-        <h4 class="font-serif text-xl">Hoạt động phun sương</h4>
+        <h4 class="text-lg font-bold text-white">Hoạt động phun sương</h4>
         <p
           class="text-primary-fixed-dim text-xs font-bold uppercase tracking-widest mt-1"
         >
-          24 giờ qua
+          Phiên vận hành hiện tại
         </p>
       </div>
       <div class="relative z-10 my-4">
-        <div class="font-serif text-5xl italic">
-          <span id="pump-total-vol">--</span
-          ><span class="text-xl ml-1 not-italic">s</span>
+        <div class="kpi-number text-4xl text-white">
+          <span id="pump-total-vol">0s</span>
         </div>
-        <p class="text-sm opacity-80 mt-1">Tổng thời gian phun</p>
+        <p class="text-sm opacity-80 mt-1 font-medium">Tổng thời gian phun tích lũy</p>
       </div>
       <!-- Pump chart sparkline -->
       <div class="relative z-10" style="height: 80px">
@@ -94,7 +105,7 @@
     <div
       class="px-8 py-6 flex justify-between items-center bg-surface-container-low/50"
     >
-      <h3 class="font-serif text-2xl text-primary">Nhật ký sự kiện</h3>
+      <h4 class="card-title">Nhật ký sự kiện cảm biến</h4>
       <div class="flex items-center gap-2">
         <span
           class="text-xs font-bold text-on-surface-variant uppercase tracking-widest"

@@ -14,9 +14,13 @@ static Adafruit_NeoPixel s_neoPixel(NEO_COUNT, NEO_PIN, NEO_GRB + NEO_KHZ800);
 // ============================================================================
 void initActuators()
 {
-    // ---- Relay bơm phun sương ----
+    // ---- Relay bơm phun sương (xuất đồng thời cả D3 & D4 trên khe Grove D3-D4) ----
     pinMode(RELAY_PUMP_PIN, OUTPUT);
     digitalWrite(RELAY_PUMP_PIN, RELAY_OFF);
+#ifdef RELAY_PUMP_PIN_ALT
+    pinMode(RELAY_PUMP_PIN_ALT, OUTPUT);
+    digitalWrite(RELAY_PUMP_PIN_ALT, RELAY_OFF);
+#endif
     // ---- Fan Yolo: chỉ S1 ----
     pinMode(FAN_S1_PIN, OUTPUT);
     digitalWrite(FAN_S1_PIN, LOW); // Dừng khi khởi động
@@ -55,6 +59,9 @@ void pumpOn()
     }
 
     digitalWrite(RELAY_PUMP_PIN, RELAY_ON);
+#ifdef RELAY_PUMP_PIN_ALT
+    digitalWrite(RELAY_PUMP_PIN_ALT, RELAY_ON);
+#endif
     g_pumpState = true;
     g_pumpStartTime = millis();
     g_pumpCount++;
@@ -83,6 +90,9 @@ void pumpOff()
     g_pumpManual = false;
     g_scheduleTriggered = false;
     digitalWrite(RELAY_PUMP_PIN, RELAY_OFF);
+#ifdef RELAY_PUMP_PIN_ALT
+    digitalWrite(RELAY_PUMP_PIN_ALT, RELAY_OFF);
+#endif
     g_pumpState = false;
     Serial.printf("[PUMP] OFF - ran %lus, total=%lus, cooldown=%s\n",
                   duration / 1000, g_totalPumpTime / 1000,
@@ -189,8 +199,8 @@ void autoControlPump()
 {
     if (!g_autoMode)
         return;
-    if (g_pumpManual)
-        return; // Bơm đang do lệnh manual, không can thiệp
+    if (g_pumpManual || g_scheduleTriggered || g_scheduleOffTime > 0)
+        return; // Bơm đang chạy thủ công hoặc đang trong chu kỳ lịch hẹn -> để Watchdog lịch quản lý
 
     if (!g_pumpState)
     {
@@ -246,10 +256,19 @@ void autoControlFan()
 // ============================================================================
 void autoControlLED()
 {
-    // 1. CRITICAL - ưu tiên tuyệt đối dù AUTO hay MANUAL
-    if (!g_dhtError && g_temperature >= DEFAULT_TEMP_CRITICAL)
+    // Cập nhật cờ grow light theo ngưỡng sáng nhưng không để che lấp các màu cảnh báo quan trọng
+    g_ledGrowState = (g_lightLux < LIGHT_LOW_THRESHOLD);
+
+    // 1. CRITICAL & AI ANOMALY - ưu tiên tuyệt đối (giữ đèn Đỏ suốt thời gian phát hiện hơ lửa / quá nhiệt)
+    if ((!g_dhtError && g_temperature >= DEFAULT_TEMP_CRITICAL) ||
+        (g_aiIsAnomaly && strcmp(g_aiAnomalyType, "FLAME_TAMPER") == 0))
     {
         ledColorDanger();
+        return;
+    }
+    if (g_aiIsAnomaly)
+    {
+        setAllLEDs(255, 60, 0); // Cam đậm khi phát hiện dị thường cảm biến
         return;
     }
 
@@ -267,31 +286,27 @@ void autoControlLED()
         return;
     }
 
-    // 4. Chỉ fan bật thủ công → tím
-    if (g_fanState && !g_autoMode)
+    // 4. Chỉ fan đang chạy → tím hồng
+    if (g_fanState)
     {
         ledColorFanOn();
         return;
     }
 
-    // 5. Thiếu sáng → grow light
-    if (g_lightLux < LIGHT_LOW_THRESHOLD)
-    {
-        g_ledGrowState = true;
-        ledColorGrowLight();
-        return;
-    }
-
-    // 6. Đủ sáng → tắt grow light flag
-    g_ledGrowState = false;
-
-    // 7. Cảnh báo nhẹ
+    // 5. Cảnh báo vi khí hậu (nhiệt cao, ẩm bất thường, giá thể khô) → vàng cam
     if (g_alertTemp || g_alertHumidity || g_alertSoil)
     {
         ledColorWarning();
         return;
     }
 
-    // 8. Bình thường
+    // 6. Tối hoàn toàn (< 120 lux, ví dụ ban đêm hoặc che cảm biến) → bật đèn chu kỳ sinh học trắng
+    if (g_lightLux < 120.0f)
+    {
+        ledColorGrowLight();
+        return;
+    }
+
+    // 7. Bình thường → xanh lá
     ledColorGood();
 }

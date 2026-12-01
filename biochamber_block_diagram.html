@@ -1170,7 +1170,7 @@
           fill="#6ab0e0"
           text-anchor="start"
         >
-          GPIO7 → Mist Relay
+          GPIO6/7 → Mist Relay
         </text>
         <text
           x="788"
@@ -1334,7 +1334,7 @@
           fill="rgba(255,255,255,.65)"
           text-anchor="middle"
         >
-          Active-LOW · 5V
+          Active-HIGH · 3.3V/5V
         </text>
         <text
           x="890"
@@ -1347,7 +1347,7 @@
           10A/250VAC
         </text>
 
-        <!-- Mist Humidifier Pump (via relay IN1 / GPIO7 D4) -->
+        <!-- Mist Humidifier Pump (via Grove Relay / GPIO6 D3-D4) -->
         <rect x="1000" y="114" width="80" height="46" rx="3" fill="#6b2020" />
         <text
           x="1040"
@@ -1536,7 +1536,7 @@
      Each at a separate Y to avoid crossing.
 ════════════════════════════════════════════════════════════════════════ -->
 
-        <!-- GPIO7 → Mist Relay IN1 (y=148) -->
+        <!-- GPIO6/7 → Mist Relay (y=148) -->
         <path
           d="M780,148 L820,148"
           stroke="#7a1a1a"
@@ -1552,7 +1552,7 @@
           fill="#7a1a1a"
           text-anchor="middle"
         >
-          GPIO7
+          GPIO6/7
         </text>
 
         <!-- GPIO8 → Cleanroom Fan (via bus y=168) -->
@@ -1764,8 +1764,8 @@
           ><span class="np">GPIO 1 (A0)</span>
         </div>
         <div class="nr">
-          <span class="nl">Relay Mist Pump (IN1)</span
-          ><span class="np">GPIO 7 (D4)</span>
+          <span class="nl">Relay Mist Pump (Grove)</span
+          ><span class="np">GPIO 6/7 (D3-D4)</span>
         </div>
         <div class="nr">
           <span class="nl">Cleanroom Fan (FAN)</span
@@ -1840,7 +1840,7 @@
           <span class="nl">Mist cooldown</span><span class="nv">30 giây</span>
         </div>
         <div class="nr">
-          <span class="nl">Relay logic</span><span class="nv">Active-LOW</span>
+          <span class="nl">Relay logic</span><span class="nv">Active-HIGH</span>
         </div>
       </div>
 

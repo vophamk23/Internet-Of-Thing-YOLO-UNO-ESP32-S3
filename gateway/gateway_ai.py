@@ -67,7 +67,8 @@ class GatewayAIEngine:
         cur_hum = hums[-1]
         cur_soil = soils[-1]
 
-        dt = times[-1] - times[-2] if len(times) >= 2 and (times[-1] - times[-2]) > 0 else 1.0
+        raw_dt = float(times[-1] - times[-2]) if len(times) >= 2 else 1.0
+        dt = max(1.0, raw_dt)
         d_temp_rate = (cur_temp - temps[-2]) / dt
         d_hum_rate = (cur_hum - hums[-2]) / dt
 

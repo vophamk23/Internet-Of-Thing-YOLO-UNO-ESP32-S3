@@ -37,9 +37,10 @@
   #define NEO_COUNT           1           // 1 hạt LED RGB tích hợp trên board
   #define LED_PIN             48          // LED đơn on-board Yolo:UNO (GPIO 48 / D13)
 
-  // Thiết bị chấp hành: Khớp đúng cổng Trắng Grove và cọc chân D trên Yolo:UNO
-  #define RELAY_PUMP_PIN      7           // Rơ-le Bơm phun sương: Chân D4 trên cổng Trắng D4-D3 (GPIO 7)
-  #define FAN_S1_PIN          8           // Quạt đối lưu phòng sạch: Chân D5 trên cổng Trắng D6-D5 (GPIO 8)
+  // Thiết bị chấp hành: Khớp đúng cổng Trắng Grove trên Yolo:UNO (OhStem Grove Relay + Fan)
+  #define RELAY_PUMP_PIN      6           // Rơ-le Bơm phun sương OhStem: Chân D3 (SIG) trên cổng Trắng D3-D4 (GPIO 6)
+  #define RELAY_PUMP_PIN_ALT  7           // Chân phụ D4 trên cùng cổng Trắng D3-D4 (GPIO 7 - đồng bộ cả 2 dây tín hiệu)
+  #define FAN_S1_PIN          8           // Quạt đối lưu phòng sạch: Chân D5 trên cổng Trắng D5-D6 (GPIO 8)
 
   // Cảm biến Analog: Khớp đúng cổng Vàng Grove A1-A0 (ADC1 hoạt động tốt khi có WiFi)
   #define SOIL_MOISTURE_PIN   1           // Cảm biến Độ ẩm phôi/giá thể: Chân A0 (GPIO 1 - ADC1_CH0)
@@ -93,8 +94,9 @@
 #define DHT_PIN               SDA_PIN     // Dùng khi USE_DHT20 = 0
 #define DHT_TYPE              11          // 11 = DHT11, 22 = DHT22
 
-#define SOIL_ADC_DRY          3900        // Giá thể khô hoàn toàn
-#define SOIL_ADC_WET          2200        // Bão hòa ẩm
+// Chuẩn cảm biến độ ẩm đất OhStem Yolo Kit (thuận chiều: khô ngoài không khí = 0 ADC, càng ẩm điện áp càng tăng)
+#define SOIL_ADC_DRY          0           // Giá thể khô hoàn toàn / để ngoài không khí (~0 ADC -> 0%)
+#define SOIL_ADC_WET          2600        // Bão hòa ẩm / nhúng nước trên nguồn 3.3V (~2600 ADC -> 100%)
 #define SOIL_ADC_SAMPLES      5
 
 #define LIGHT_ADC_BRIGHT      2000
@@ -104,10 +106,10 @@
 #define LIGHT_LUX_DARK        0.0f
 
 // ============================================================================
-// LOGIC RƠ-LE
+// LOGIC RƠ-LE (Chuẩn Module Relay đơn OhStem Grove: HIGH = Bật, LOW = Tắt)
 // ============================================================================
-#define RELAY_ON              LOW         // Rơ-le active-LOW
-#define RELAY_OFF             HIGH
+#define RELAY_ON              HIGH        // Rơ-le OhStem Grove active-HIGH
+#define RELAY_OFF             LOW
 
 // ============================================================================
 // NGƯỠNG ĐIỀU KHIỂN TỰ ĐỘNG (DEFAULT KHI CHƯA CÓ LITTLEFS)

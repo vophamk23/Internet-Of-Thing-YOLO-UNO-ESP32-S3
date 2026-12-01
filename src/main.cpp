@@ -68,18 +68,21 @@ void setup()
 
     // ===== 4. WIFI & NETWORK (Core 0) =====
     initWiFi();
+    // Hiển thị nhanh địa chỉ IP lên LCD 1602 ngay sau khi khởi tạo WiFi để dễ truy cập Web
+    setLCDPage(2);
+    updateLCDPage();
 
     // Tạo task WiFi monitor trên Core 0
-    xTaskCreatePinnedToCore(wifi_task, "wifi", 4096, nullptr, 3, nullptr, 0);
+    xTaskCreatePinnedToCore(wifi_task, "wifi", 4096, nullptr, 2, nullptr, 0);
 
     // ===== 5. FREERTOS TASKS (Core 0) =====
     xTaskCreatePinnedToCore(
         // FreeRTOS CoreIOT Task (MQTT Telemetry, RuleChain, RPC)
-        coreiot_task, "coreiot", 8192, nullptr, 2, nullptr, 0);
+        coreiot_task, "coreiot", 8192, nullptr, 1, nullptr, 0);
 
     xTaskCreatePinnedToCore(
-        // FreeRTOS Web Server Task (LittleFS SPA, ElegantOTA, Event Log CSV)
-        webserver_task, "webserver", 8192, nullptr, 1, nullptr, 0);
+        // FreeRTOS Web Server Task (ưu tiên cao hơn MQTT để Web cục bộ luôn phản hồi tức thì)
+        webserver_task, "webserver", 8192, nullptr, 2, nullptr, 0);
 
     // ===== 6. COOPERATIVE SCHEDULER (Core 1) =====
     SCH_Init();
@@ -150,6 +153,47 @@ void loop()
         case 'S':
             printSensorData();
             break;
+        case 'U': // Lệnh tường minh từ Fog Gateway: Chuyển sang AUTO
+            g_autoMode = true;
+            g_pumpManual = false;
+            Serial.println("[CMD] Mode -> AUTO");
+            break;
+        case 'M': // Lệnh tường minh từ Fog Gateway: Chuyển sang MANUAL
+            g_autoMode = false;
+            Serial.println("[CMD] Mode -> MANUAL");
+            break;
+        case '1': // Lệnh tường minh từ Fog Gateway: Bật Bơm (chỉ nhận khi ở MANUAL)
+            if (!g_autoMode)
+            {
+                g_pumpManual = true;
+                pumpOn();
+            }
+            else
+                Serial.println("[CMD] Pump locked in AUTO mode");
+            break;
+        case '0': // Lệnh tường minh từ Fog Gateway: Tắt Bơm (chỉ nhận khi ở MANUAL)
+            if (!g_autoMode)
+            {
+                g_scheduleOffTime = 0;
+                g_scheduleTriggered = false;
+                g_pumpManual = false;
+                pumpOff();
+            }
+            else
+                Serial.println("[CMD] Pump locked in AUTO mode");
+            break;
+        case '2': // Lệnh tường minh từ Fog Gateway: Bật Quạt (chỉ nhận khi ở MANUAL)
+            if (!g_autoMode)
+                fanOn();
+            else
+                Serial.println("[CMD] Fan locked in AUTO mode");
+            break;
+        case '3': // Lệnh tường minh từ Fog Gateway: Tắt Quạt (chỉ nhận khi ở MANUAL)
+            if (!g_autoMode)
+                fanOff();
+            else
+                Serial.println("[CMD] Fan locked in AUTO mode");
+            break;
         case 'j': // Trả về gói JSON Telemetry cho Fog IoT Gateway qua Serial
         case 'J':
         {
@@ -157,10 +201,10 @@ void loop()
             SENSOR_LOCK();
             Serial.printf("{\"temperature\":%.1f,\"humidity\":%.1f,\"soilMoisture\":%.1f,\"lightLux\":%.0f,"
                           "\"pumpState\":%s,\"fanState\":%s,\"autoMode\":%s,\"aiStateStr\":\"%s\",\"anomalyScore\":%."
-                          "2f,\"isAnomaly\":%s,\"anomalyType\":\"%s\"}\n",
+                          "2f,\"isAnomaly\":%s,\"anomalyType\":\"%s\",\"onlineAccuracy\":%.1f}\n",
                           g_temperature, g_humidity, g_soilMoisture, g_lightLux, g_pumpState ? "true" : "false",
                           g_fanState ? "true" : "false", g_autoMode ? "true" : "false", g_aiStateStr, g_aiAnomalyScore,
-                          g_aiIsAnomaly ? "true" : "false", g_aiAnomalyType);
+                          g_aiIsAnomaly ? "true" : "false", g_aiAnomalyType, g_aiOnlineAccuracy);
             SENSOR_UNLOCK();
             break;
         }

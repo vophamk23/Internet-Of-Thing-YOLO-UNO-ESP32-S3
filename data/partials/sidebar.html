@@ -1,155 +1,158 @@
 <!-- ══════════════════════════════════════════════════════
-  partials/sidebar.html — Sidebar Navigation
-  Use case: Điều hướng chính của ứng dụng
+  partials/sidebar.html — Collapsible Sidebar Navigation
+  Đồng bộ chiều cao header 64px với Topbar & CSS độc lập không lệch
 ══════════════════════════════════════════════════════ -->
-<aside
-  id="sidebar"
-  class="sticky top-0 h-screen w-72 bg-surface-container-low/60 backdrop-blur-xl border-r border-white/20 flex flex-col py-6 px-4 shrink-0 overflow-y-auto z-50"
->
-  <!-- Brand -->
-  <div class="px-4 mb-8">
-    <div class="flex items-center gap-2 mb-1">
-      <span class="text-2xl">🧬</span>
-      <div>
-        <div class="font-serif font-black text-xl text-primary italic">
-          BioChamber Orbit
-        </div>
-        <div
-          class="text-[10px] tracking-[0.2em] uppercase font-bold text-on-surface-variant/50"
-        >
-          Phòng sạch nuôi cấy
-        </div>
-      </div>
+<aside id="sidebar">
+  <!-- Brand Header (cao đúng 64px khớp đường kẻ ngang với Topbar) -->
+  <div class="sb-brand">
+    <div
+      class="sb-brand-logo"
+      title="BioChamber Orbit — Phòng sạch nuôi cấy"
+    >
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#ffffff"
+        stroke-width="2.1"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+        <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+      </svg>
+    </div>
+    <div class="sb-brand-text">
+      <div class="sb-brand-title">BioChamber Orbit</div>
+      <div class="sb-brand-sub">Phòng sạch nuôi cấy</div>
     </div>
   </div>
 
-  <!-- Nav -->
-  <nav class="flex-1 flex flex-col gap-0.5">
-    <div
-      class="px-4 mb-2 text-[11px] font-bold text-on-surface-variant/50 uppercase tracking-wider"
-    >
-      Giám sát
+  <!-- Navigation Links -->
+  <nav class="sb-nav">
+    <div class="sb-section-label">
+      <span>Giám sát</span>
     </div>
     <a
-      class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-r-full text-on-surface-variant hover:text-primary hover:bg-primary/5 hover:translate-x-1 transition-all duration-200 cursor-pointer"
+      class="nav-item"
       data-page="dashboard"
+      title="Dashboard"
       onclick="navigate('dashboard')"
     >
-      <span class="material-symbols-outlined text-xl">dashboard</span
-      ><span class="font-medium">Dashboard</span>
+      <span class="material-symbols-outlined">dashboard</span>
+      <span class="nav-label">Dashboard</span>
     </a>
     <a
-      class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-r-full text-on-surface-variant hover:text-primary hover:bg-primary/5 hover:translate-x-1 transition-all duration-200 cursor-pointer"
+      class="nav-item"
       data-page="charts"
+      title="Biểu đồ lịch sử"
       onclick="navigate('charts')"
     >
-      <span class="material-symbols-outlined text-xl">monitoring</span
-      ><span class="font-medium">Biểu đồ lịch sử</span>
+      <span class="material-symbols-outlined">monitoring</span>
+      <span class="nav-label">Biểu đồ lịch sử</span>
     </a>
     <a
-      class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-r-full text-on-surface-variant hover:text-primary hover:bg-primary/5 hover:translate-x-1 transition-all duration-200 cursor-pointer"
+      class="nav-item"
       data-page="logs"
+      title="Nhật ký hoạt động"
       onclick="navigate('logs')"
     >
-      <span class="material-symbols-outlined text-xl">analytics</span
-      ><span class="font-medium">Nhật ký hoạt động</span>
+      <span class="material-symbols-outlined">analytics</span>
+      <span class="nav-label">Nhật ký hoạt động</span>
     </a>
 
-    <div
-      class="px-4 mt-4 mb-2 text-[11px] font-bold text-on-surface-variant/50 uppercase tracking-wider"
-    >
-      Điều khiển
+    <div class="sb-section-label sb-section-gap">
+      <span>Điều khiển</span>
     </div>
     <a
-      class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-r-full text-on-surface-variant hover:text-primary hover:bg-primary/5 hover:translate-x-1 transition-all duration-200 cursor-pointer"
+      class="nav-item"
       data-page="control"
+      title="Điều khiển thiết bị"
       onclick="navigate('control')"
     >
-      <span class="material-symbols-outlined text-xl">sensors</span
-      ><span class="font-medium">Điều khiển thiết bị</span>
+      <span class="material-symbols-outlined">sensors</span>
+      <span class="nav-label">Điều khiển thiết bị</span>
     </a>
     <a
-      class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-r-full text-on-surface-variant hover:text-primary hover:bg-primary/5 hover:translate-x-1 transition-all duration-200 cursor-pointer"
+      class="nav-item"
       data-page="threshold"
+      title="Ngưỡng bù ẩm"
       onclick="navigate('threshold')"
     >
-      <span class="material-symbols-outlined text-xl">tune</span
-      ><span class="font-medium">Ngưỡng bù ẩm</span>
+      <span class="material-symbols-outlined">tune</span>
+      <span class="nav-label">Ngưỡng bù ẩm</span>
     </a>
     <a
-      class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-r-full text-on-surface-variant hover:text-primary hover:bg-primary/5 hover:translate-x-1 transition-all duration-200 cursor-pointer"
+      class="nav-item"
       data-page="schedule"
+      title="Lịch phun sương"
       onclick="navigate('schedule')"
     >
-      <span class="material-symbols-outlined text-xl">event_note</span
-      ><span class="font-medium">Lịch phun sương</span>
+      <span class="material-symbols-outlined">event_note</span>
+      <span class="nav-label">Lịch phun sương</span>
     </a>
     <a
-      class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-r-full text-on-surface-variant hover:text-primary hover:bg-primary/5 hover:translate-x-1 transition-all duration-200 cursor-pointer"
+      class="nav-item"
       data-page="smartlogic"
+      title="Smart Logic"
       onclick="navigate('smartlogic')"
     >
-      <span class="material-symbols-outlined text-xl">psychology</span
-      ><span class="font-medium">Smart Logic</span>
+      <span class="material-symbols-outlined">psychology</span>
+      <span class="nav-label">Smart Logic</span>
     </a>
 
-    <div
-      class="px-4 mt-4 mb-2 text-[11px] font-bold text-on-surface-variant/50 uppercase tracking-wider"
-    >
-      Hệ thống
+    <div class="sb-section-label sb-section-gap">
+      <span>Hệ thống</span>
     </div>
     <a
-      class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-r-full text-on-surface-variant hover:text-primary hover:bg-primary/5 hover:translate-x-1 transition-all duration-200 cursor-pointer"
+      class="nav-item"
       data-page="devices"
+      title="Quản lý thiết bị"
       onclick="navigate('devices')"
     >
-      <span class="material-symbols-outlined text-xl"
-        >settings_input_component</span
-      ><span class="font-medium">Quản lý thiết bị</span>
+      <span class="material-symbols-outlined">settings_input_component</span>
+      <span class="nav-label">Quản lý thiết bị</span>
     </a>
     <a
-      class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-r-full text-on-surface-variant hover:text-primary hover:bg-primary/5 hover:translate-x-1 transition-all duration-200 cursor-pointer"
+      class="nav-item"
       data-page="notify"
+      title="Thông báo"
       onclick="navigate('notify')"
     >
-      <span class="material-symbols-outlined text-xl">notifications_active</span
-      ><span class="font-medium">Thông báo</span>
+      <span class="material-symbols-outlined">notifications_active</span>
+      <span class="nav-label">Thông báo</span>
     </a>
     <a
-      class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-r-full text-on-surface-variant hover:text-primary hover:bg-primary/5 hover:translate-x-1 transition-all duration-200 cursor-pointer"
+      class="nav-item"
       data-page="account"
+      title="Tài khoản"
       onclick="navigate('account')"
     >
-      <span class="material-symbols-outlined text-xl">account_circle</span
-      ><span class="font-medium">Tài khoản</span>
+      <span class="material-symbols-outlined">account_circle</span>
+      <span class="nav-label">Tài khoản</span>
     </a>
   </nav>
 
-  <!-- User footer -->
-  <div class="mt-4 pt-4 border-t border-outline-variant/15">
-    <div class="flex items-center gap-3 px-4 py-2">
-      <div
-        id="avatarName"
-        class="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs flex-shrink-0"
-      >
-        A
+  <!-- User Footer -->
+  <div class="sb-footer">
+    <div class="sb-footer-inner">
+      <div class="sb-avatar-wrap" title="Trạng thái kết nối ESP32">
+        <div id="avatarName">VO</div>
+        <span class="ws-dot sb-ws-badge" id="wsDot"></span>
       </div>
-      <div class="flex-1 min-w-0">
-        <p id="accountName" class="text-sm font-bold text-on-surface truncate">
-          vopham
-        </p>
-        <div class="flex items-center gap-1.5">
-          <span class="ws-dot" id="wsDot"></span>
-          <span id="wsLabel" class="text-[10px] text-on-surface-variant/60"
-            >Kết nối...</span
-          >
-        </div>
+      <div class="sb-user-info">
+        <p id="accountName">vopham</p>
+        <span id="wsLabel">Đang kết nối...</span>
       </div>
       <button
+        type="button"
         onclick="doLogout()"
-        class="text-on-surface-variant hover:text-error transition-colors p-1.5"
+        title="Đăng xuất"
+        class="sb-logout-btn"
       >
-        <span class="material-symbols-outlined text-lg">logout</span>
+        <span class="material-symbols-outlined">logout</span>
       </button>
     </div>
   </div>

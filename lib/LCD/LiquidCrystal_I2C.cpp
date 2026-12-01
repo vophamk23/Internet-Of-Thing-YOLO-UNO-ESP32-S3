@@ -32,7 +32,7 @@ LiquidCrystal_I2C::LiquidCrystal_I2C(uint8_t lcd_addr, uint8_t lcd_cols, uint8_t
 }
 
 void LiquidCrystal_I2C::begin() {
-	Wire.begin();
+	// Không gọi Wire.begin() không tham số để giữ nguyên chân SDA/SCL (11, 12) đã cấu hình cho Yolo:UNO
 	_displayfunction = LCD_4BITMODE | LCD_1LINE | LCD_5x8DOTS;
 
 	if (_rows > 1) {

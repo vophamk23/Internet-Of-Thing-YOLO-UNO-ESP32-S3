@@ -1,5 +1,5 @@
 #include "wifi_manager.h"
-#include "iot_bridge.h" // xWiFiEventGroup, WIFI_CONNECTED_BIT
+#include "iot_bridge.h"     // xWiFiEventGroup, WIFI_CONNECTED_BIT
 #include "config_manager.h" // WIFI_SSID, WIFI_PASS (đọc từ /info.dat trên LittleFS)
 #include "ntp_sync.h"
 /* ============================================================
@@ -69,37 +69,35 @@ void initWiFi()
 void wifi_task(void *pvParameters)
 {
     Serial.println("[WiFi] Monitor task started");
+    uint8_t failCount = 0;
 
     for (;;)
     {
-        vTaskDelay(pdMS_TO_TICKS(10000));
+        // Nếu đang có điện thoại/laptop kết nối vào BioChamber-AP mà không có mạng STA -> giãn chu kỳ quét 60s để không rớt sóng AP
+        uint32_t waitMs = (failCount >= 2 && WiFi.softAPgetStationNum() > 0) ? 60000UL : 15000UL;
+        vTaskDelay(pdMS_TO_TICKS(waitMs));
 
         if (WIFI_SSID[0] == '\0' || strncmp(WIFI_SSID, "YOUR_", 5) == 0)
             continue;
 
         if (WiFi.status() != WL_CONNECTED)
         {
-            Serial.println("[WiFi] Disconnected! Reconnecting...");
+            Serial.println("[WiFi] Disconnected! Reconnecting STA (giữ nguyên BioChamber-AP)...");
 
-            // Reset WiFi về AP+STA và bật lại AP trước
-            // (AP có thể bị tắt khi mất kết nối trên một số firmware)
-            WiFi.mode(WIFI_AP_STA);
-            WiFi.softAP("BioChamber-AP", "12345678");
-
-            // Thử kết nối lại STA với cùng config cũ
+            // Chỉ gọi lại WiFi.begin() trên kênh STA, tuyệt đối không gọi lại WiFi.softAP() để tránh đá văng thiết bị đang truy cập 192.168.4.1
             if (WIFI_PASS[0] == '\0')
                 WiFi.begin(WIFI_SSID);
             else
                 WiFi.begin(WIFI_SSID, WIFI_PASS);
 
             uint32_t t = millis();
-            while (WiFi.status() != WL_CONNECTED && millis() - t < 15000)
-                vTaskDelay(pdMS_TO_TICKS(500));
+                while (WiFi.status() != WL_CONNECTED && millis() - t < 10000)
+                    vTaskDelay(pdMS_TO_TICKS(500));
 
             if (WiFi.status() == WL_CONNECTED)
             {
-                Serial.printf("[WiFi] Reconnected! IP: %s\n",
-                              WiFi.localIP().toString().c_str());
+                failCount = 0;
+                Serial.printf("[WiFi] Reconnected! IP: %s\n", WiFi.localIP().toString().c_str());
                 if (xWiFiEventGroup)
                     xEventGroupSetBits(xWiFiEventGroup, WIFI_CONNECTED_BIT);
 
@@ -109,8 +107,14 @@ void wifi_task(void *pvParameters)
             }
             else
             {
-                Serial.println("[WiFi] Reconnect failed - retry in 10s");
+                if (failCount < 10)
+                    failCount++;
+                Serial.println("[WiFi] Reconnect failed - backoff retry");
             }
+        }
+        else
+        {
+            failCount = 0;
         }
     }
 }

@@ -8,6 +8,6 @@
      components.css ← App components (toast, toggle, modal...)
 ============================================================ */
 
-@import url("base.css");
-@import url("utilities.css");
-@import url("components.css");
+@import url("base.css?v=12");
+@import url("utilities.css?v=12");
+@import url("components.css?v=12");

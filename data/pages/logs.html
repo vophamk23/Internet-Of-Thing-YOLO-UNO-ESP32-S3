@@ -1,15 +1,13 @@
 <!-- pages/logs.html — Nhật ký hoạt động -->
 <!-- ═══════ LOGS ═══════ -->
-<div id="page-logs" class="page p-8 space-y-6 max-w-7xl mx-auto">
+<div id="page-logs" class="page p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
   <!-- ── Header ── -->
-  <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
-    <div class="space-y-2">
-      <h3 class="font-serif text-4xl text-on-surface leading-tight">
-        Bản ghi hệ thống
-      </h3>
-      <p class="text-on-surface-variant max-w-lg text-sm">
-        Giám sát liên tục các biến động vi khí hậu và kích hoạt phun sương tự động
-        trong Phòng sạch Bio-Chamber.
+  <div class="page-header">
+    <div>
+      <span class="page-eyebrow">Giám sát vận hành</span>
+      <h3 class="page-title">Nhật ký hoạt động</h3>
+      <p class="page-subtitle">
+        Giám sát liên tục các biến động vi khí hậu và lịch sử kích hoạt phun sương tự động trong Phòng sạch Bio-Chamber.
       </p>
     </div>
     <div class="flex items-center gap-3">
@@ -37,6 +35,7 @@
         >search</span
       >
       <input
+        id="logSearchInput"
         type="text"
         class="w-full pl-12 pr-4 py-3.5 rounded-full bg-white border border-outline-variant/30 focus:ring-2 focus:ring-primary/20 text-sm placeholder:text-on-surface-variant/40 outline-none shadow-sm"
         placeholder="Tìm kiếm theo hoạt động, kích hoạt hoặc thời gian..."
@@ -44,11 +43,15 @@
       />
     </div>
     <button
+      type="button"
+      onclick="cycleLogReasonFilter()"
       class="px-5 py-3.5 bg-white rounded-full border border-outline-variant/30 flex items-center gap-2 text-sm font-medium text-on-surface hover:border-primary/40 transition-colors shadow-sm"
     >
       <span class="material-symbols-outlined text-base">filter_list</span>Bộ lọc
     </button>
     <button
+      type="button"
+      onclick="toggleLogTodayFilter()"
       class="px-5 py-3.5 bg-white rounded-full border border-outline-variant/30 flex items-center gap-2 text-sm font-medium text-on-surface hover:border-primary/40 transition-colors shadow-sm"
     >
       <span class="material-symbols-outlined text-base">calendar_today</span
@@ -116,37 +119,37 @@
     </div>
   </div>
 
-  <!-- ── Stats Cards — Stitch style: surface-container-low, số lớn serif ── -->
+  <!-- ── Stats Cards ── -->
   <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pb-8">
     <div class="bg-surface-container-low rounded-2xl p-6 flex flex-col gap-3">
       <span
-        class="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant"
+        class="text-[11px] uppercase font-bold tracking-wider text-on-surface-variant/70"
         >Tỷ lệ thành công</span
       >
       <div class="flex items-end gap-3">
-        <span id="log-success-rate" class="font-serif text-4xl text-primary"
+        <span id="log-success-rate" class="kpi-number text-3xl text-primary"
           >--</span
         >
       </div>
     </div>
     <div class="bg-surface-container-low rounded-2xl p-6 flex flex-col gap-3">
       <span
-        class="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant"
+        class="text-[11px] uppercase font-bold tracking-wider text-on-surface-variant/70"
         >Tổng thời gian phun</span
       >
       <div class="flex items-end gap-3">
-        <span id="log-total-time" class="font-serif text-4xl text-on-surface"
+        <span id="log-total-time" class="kpi-number text-3xl text-on-surface"
           >--</span
         >
       </div>
     </div>
     <div class="bg-surface-container-low rounded-2xl p-6 flex flex-col gap-3">
       <span
-        class="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant"
+        class="text-[11px] uppercase font-bold tracking-wider text-on-surface-variant/70"
         >Tổng lần phun sương</span
       >
       <div class="flex items-end gap-3">
-        <span id="log-total-count" class="font-serif text-4xl text-on-surface"
+        <span id="log-total-count" class="kpi-number text-3xl text-on-surface"
           >0</span
         >
         <span class="text-xs text-on-surface-variant mb-1 font-medium"

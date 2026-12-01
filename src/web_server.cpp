@@ -47,7 +47,7 @@ void saveSchedulesToFS()
     memcpy(tmp, g_schedules, sizeof(ScheduleEntry_t) * count);
     SENSOR_UNLOCK();
 
-    DynamicJsonDocument doc(1024);
+    DynamicJsonDocument doc(2048);
     doc["enabled"] = enabled;
     JsonArray arr = doc.createNestedArray("schedules");
 
@@ -80,7 +80,7 @@ void loadSchedulesFromFS()
         return;
     }
 
-    DynamicJsonDocument doc(1024);
+    DynamicJsonDocument doc(2048);
     if (deserializeJson(doc, f))
     {
         f.close();
@@ -171,8 +171,8 @@ void loadThresholdFromFS()
     float soilWet = doc["soilWet"] | DEFAULT_SOIL_WET;
     float tempHigh = doc["tempHigh"] | DEFAULT_TEMP_HIGH;
     float tempLow = doc["tempLow"] | DEFAULT_TEMP_LOW;
-    int pumpMax = doc["pumpMax"] | 120;
-    int pumpCool = doc["pumpCool"] | 120;
+    int pumpMax = doc["pumpMax"] | (int)(DEFAULT_PUMP_MAX_MS / 1000UL);
+    int pumpCool = doc["pumpCool"] | (int)(DEFAULT_PUMP_COOLDOWN_MS / 1000UL);
 
     if (soilDry >= soilWet || tempLow >= tempHigh)
     {
@@ -198,7 +198,7 @@ void loadThresholdFromFS()
 // ============================================================================
 static void handleBrowserMessage(const String &json)
 {
-    DynamicJsonDocument doc(1024);
+    DynamicJsonDocument doc(2048);
     if (deserializeJson(doc, json))
         return;
 
@@ -275,13 +275,29 @@ static void handleBrowserMessage(const String &json)
                 s["enabled"].as<bool>()};
         }
 
+        bool hasActiveItem = false;
+        for (uint8_t i = 0; i < newCount; i++)
+        {
+            if (tmp[i].enabled)
+                hasActiveItem = true;
+        }
+
         SENSOR_LOCK();
         g_scheduleCount = newCount;
         memcpy(g_schedules, tmp, sizeof(ScheduleEntry_t) * newCount);
+        if (doc.containsKey("enabled"))
+        {
+            g_scheduleEnabled = doc["enabled"].as<bool>();
+        }
+        else if (hasActiveItem && !g_scheduleEnabled)
+        {
+            g_scheduleEnabled = true;
+        }
         SENSOR_UNLOCK();
 
         saveSchedulesToFS();
-        Serial.printf("[SCHED] Saved %d schedules\n", newCount);
+        Serial.printf("[SCHED] Saved %d schedules (enabled=%s)\n",
+                      newCount, g_scheduleEnabled ? "ON" : "OFF");
     }
     // ---- setThreshold ----
     else if (strcmp(cmd, "setThreshold") == 0)
@@ -312,9 +328,86 @@ static void handleBrowserMessage(const String &json)
         Serial.printf("[THRESH] Updated: soilDry=%.0f soilWet=%.0f tempHigh=%.0f pumpMax=%ds pumpCool=%ds\n",
                       soilDry, soilWet, tempHigh, pumpMax, pumpCool);
     }
+    // ---- setSmartLogic / setNotifyConfig / notify ----
+    else if (strcmp(cmd, "setSmartLogic") == 0)
+    {
+        bool en = doc["value"]["enabled"] | false;
+        Serial.printf("[SMART] Smart Logic config synced from Web (enabled=%s)\n", en ? "YES" : "NO");
+    }
+    else if (strcmp(cmd, "setNotifyConfig") == 0 || strcmp(cmd, "notify") == 0)
+    {
+        Serial.printf("[NOTIFY] Alert config/event received (%s)\n", cmd);
+    }
 
     if (pkt.command != RPC_NONE && xRpcCommandQueue)
         xQueueSend(xRpcCommandQueue, &pkt, 0);
+}
+
+// ============================================================================
+// ĐÓNG GÓI JSON TRẠNG THÁI HỆ THỐNG (DÙNG CHUNG CHO /api/status & WEBSOCKET)
+// ============================================================================
+static void populateStatusJson(JsonDocument &doc)
+{
+    uint8_t ledR, ledG, ledB;
+    float cfgSoilDry, cfgSoilWet, cfgTempHigh;
+    int cfgPumpMax, cfgPumpCool;
+    const char *pumpReason;
+
+    SENSOR_LOCK();
+    doc["temperature"]      = g_temperature;
+    doc["humidity"]         = g_humidity;
+    doc["soilMoisture"]     = g_soilMoisture;
+    doc["lightLux"]         = g_lightLux;
+    doc["pump"]             = g_pumpState;
+    doc["fan"]              = g_fanState;
+    doc["autoMode"]         = g_autoMode;
+    pumpReason              = g_pumpManual ? "MANUAL" : ((g_scheduleTriggered || g_scheduleOffTime > 0) ? "SCHED" : "AUTO");
+    doc["pumpReason"]       = pumpReason;
+    doc["alertTemp"]        = g_alertTemp;
+    doc["alertHumidity"]    = g_alertHumidity;
+    doc["alertSoil"]        = g_alertSoil;
+    doc["alertLight"]       = g_alertLight;
+    doc["pumpCount"]        = (int)g_pumpCount;
+    doc["totalPumpTimeSec"] = (long)(g_totalPumpTime / 1000UL);
+    doc["dhtError"]         = g_dhtError;
+    doc["lcdPage"]          = g_lcdPage;
+    doc["scheduleEnabled"]  = g_scheduleEnabled;
+
+    // Các trường AI TinyML & Anomaly Detection
+    doc["aiState"]          = g_aiState;
+    doc["aiStateStr"]       = g_aiStateStr;
+    doc["aiConfidence"]     = g_aiConfidence;
+    doc["aiInferenceUs"]    = g_aiInferenceTimeUs;
+    doc["aiForecast"]       = g_aiForecastStr;
+    doc["aiAutoControl"]    = g_aiAutoControl;
+    doc["anomalyScore"]     = g_aiAnomalyScore;
+    doc["isAnomaly"]        = g_aiIsAnomaly;
+    doc["anomalyType"]      = g_aiAnomalyType;
+    doc["onlineAccuracy"]   = g_aiOnlineAccuracy;
+
+    ledR        = g_currentLEDColor.r;
+    ledG        = g_currentLEDColor.g;
+    ledB        = g_currentLEDColor.b;
+    cfgSoilDry  = g_soilDryThreshold;
+    cfgSoilWet  = g_soilWetThreshold;
+    cfgTempHigh = g_tempHighThreshold;
+    cfgPumpMax  = (int)(g_pumpMaxOnMs / 1000UL);
+    cfgPumpCool = (int)(g_pumpCooldownMs / 1000UL);
+    SENSOR_UNLOCK();
+
+    doc["wifiRssi"]  = WiFi.RSSI();
+    doc["freeHeap"]  = ESP.getFreeHeap();
+    doc["uptimeSec"] = (unsigned long)(millis() / 1000UL);
+
+    char ledHex[8];
+    snprintf(ledHex, sizeof(ledHex), "#%02X%02X%02X", ledR, ledG, ledB);
+    doc["ledColor"] = ledHex;
+
+    doc["cfg_soilDry"]  = cfgSoilDry;
+    doc["cfg_soilWet"]  = cfgSoilWet;
+    doc["cfg_tempHigh"] = cfgTempHigh;
+    doc["cfg_pumpMax"]  = cfgPumpMax;
+    doc["cfg_pumpCool"] = cfgPumpCool;
 }
 
 // ============================================================================
@@ -335,9 +428,11 @@ static void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
     else if (type == WS_EVT_DATA)
     {
         AwsFrameInfo *info = (AwsFrameInfo *)arg;
-        if (info->opcode == WS_TEXT && len > 0)
+        if (info->final && info->index == 0 && info->len == len && info->opcode == WS_TEXT && len > 0)
         {
-            String msg = String((char *)data).substring(0, len);
+            String msg;
+            msg.reserve(len + 1);
+            msg.concat((const char *)data, len);
             handleBrowserMessage(msg);
         }
     }
@@ -352,30 +447,11 @@ static void startWebServer()
     s_ws.onEvent(onWsEvent);
     s_server.addHandler(&s_ws);
 
-    // 2. REST endpoint: snapshot trạng thái hiện tại kèm AI Insights
+    // 2. REST endpoint: snapshot trạng thái đầy đủ kèm AI Insights & cấu hình ngưỡng
     s_server.on("/api/status", HTTP_GET, [](AsyncWebServerRequest *req)
                 {
-        StaticJsonDocument<640> doc;
-
-        SENSOR_LOCK();
-        doc["temperature"]    = g_temperature;
-        doc["humidity"]       = g_humidity;
-        doc["soilMoisture"]   = g_soilMoisture;
-        doc["lightLux"]       = g_lightLux;
-        doc["pump"]           = g_pumpState;
-        doc["fan"]            = g_fanState;
-        doc["autoMode"]       = g_autoMode;
-        doc["aiState"]        = g_aiState;
-        doc["aiStateStr"]     = g_aiStateStr;
-        doc["aiConfidence"]   = g_aiConfidence;
-        doc["aiInferenceUs"]  = g_aiInferenceTimeUs;
-        doc["aiForecast"]     = g_aiForecastStr;
-        doc["aiAutoControl"]  = g_aiAutoControl;
-        doc["anomalyScore"]   = g_aiAnomalyScore;
-        doc["isAnomaly"]      = g_aiIsAnomaly;
-        doc["anomalyType"]    = g_aiAnomalyType;
-        doc["onlineAccuracy"] = g_aiOnlineAccuracy;
-        SENSOR_UNLOCK();
+        StaticJsonDocument<1024> doc;
+        populateStatusJson(doc);
 
         String json;
         serializeJson(doc, json);
@@ -394,7 +470,7 @@ static void startWebServer()
         memcpy(tmp, g_schedules, sizeof(ScheduleEntry_t) * count);
         SENSOR_UNLOCK();
 
-        DynamicJsonDocument doc(1024);
+        DynamicJsonDocument doc(2048);
         doc["enabled"] = enabled;
         JsonArray arr  = doc.createNestedArray("schedules");
 
@@ -435,10 +511,27 @@ static void startWebServer()
     // 4b. REST endpoint: nhận lệnh điều khiển thiết bị từ IoT Gateway / Browser
     s_server.on("/api/control", HTTP_POST, [](AsyncWebServerRequest *req) {}, nullptr,
                 [](AsyncWebServerRequest *req, uint8_t *data, size_t len, size_t index, size_t total) {
-        String body = "";
-        for (size_t i = 0; i < len; i++) body += (char)data[i];
-        handleBrowserMessage(body);
-        req->send(200, "application/json", "{\"status\":\"success\"}");
+        if (index == 0)
+        {
+            String *buf = new String();
+            buf->reserve(total + 1);
+            req->_tempObject = buf;
+        }
+        String *body = reinterpret_cast<String *>(req->_tempObject);
+        if (body && len > 0)
+        {
+            body->concat((const char *)data, len);
+        }
+        if (index + len >= total)
+        {
+            if (body)
+            {
+                handleBrowserMessage(*body);
+                delete body;
+                req->_tempObject = nullptr;
+            }
+            req->send(200, "application/json", "{\"status\":\"success\"}");
+        }
     });
 
     // 5. Serve toàn bộ file tĩnh từ LittleFS
@@ -483,63 +576,7 @@ void webserver_task(void *pvParameters)
                 lastPushTime = now;
 
                 StaticJsonDocument<1024> doc;
-
-                uint8_t ledR, ledG, ledB;
-                float cfgSoilDry, cfgSoilWet, cfgTempHigh;
-                int cfgPumpMax, cfgPumpCool;
-
-                SENSOR_LOCK();
-                doc["temperature"]      = g_temperature;
-                doc["humidity"]         = g_humidity;
-                doc["soilMoisture"]     = g_soilMoisture;
-                doc["lightLux"]         = g_lightLux;
-                doc["pump"]             = g_pumpState;
-                doc["fan"]              = g_fanState;
-                doc["autoMode"]         = g_autoMode;
-                doc["alertTemp"]        = g_alertTemp;
-                doc["alertHumidity"]    = g_alertHumidity;
-                doc["alertSoil"]        = g_alertSoil;
-                doc["alertLight"]       = g_alertLight;
-                doc["pumpCount"]        = (int)g_pumpCount;
-                doc["totalPumpTimeSec"] = (long)(g_totalPumpTime / 1000UL);
-                doc["dhtError"]         = g_dhtError;
-                doc["lcdPage"]          = g_lcdPage;
-                doc["scheduleEnabled"]  = g_scheduleEnabled;
-
-                // Các trường AI TinyML & Anomaly Detection
-                doc["aiState"]          = g_aiState;
-                doc["aiStateStr"]       = g_aiStateStr;
-                doc["aiConfidence"]     = g_aiConfidence;
-                doc["aiInferenceUs"]    = g_aiInferenceTimeUs;
-                doc["aiForecast"]       = g_aiForecastStr;
-                doc["aiAutoControl"]    = g_aiAutoControl;
-                doc["anomalyScore"]     = g_aiAnomalyScore;
-                doc["isAnomaly"]        = g_aiIsAnomaly;
-                doc["anomalyType"]      = g_aiAnomalyType;
-                doc["onlineAccuracy"]   = g_aiOnlineAccuracy;
-
-                ledR = g_currentLEDColor.r;
-                ledG = g_currentLEDColor.g;
-                ledB = g_currentLEDColor.b;
-                cfgSoilDry = g_soilDryThreshold;
-                cfgSoilWet = g_soilWetThreshold;
-                cfgTempHigh = g_tempHighThreshold;
-                cfgPumpMax = (int)(g_pumpMaxOnMs / 1000UL);
-                cfgPumpCool = (int)(g_pumpCooldownMs / 1000UL);
-                SENSOR_UNLOCK();
-
-                doc["wifiRssi"] = WiFi.RSSI();
-                doc["freeHeap"] = ESP.getFreeHeap();
-
-                char ledHex[8];
-                snprintf(ledHex, sizeof(ledHex), "#%02X%02X%02X", ledR, ledG, ledB);
-                doc["ledColor"] = ledHex;
-
-                doc["cfg_soilDry"]  = cfgSoilDry;
-                doc["cfg_soilWet"]  = cfgSoilWet;
-                doc["cfg_tempHigh"] = cfgTempHigh;
-                doc["cfg_pumpMax"]  = cfgPumpMax;
-                doc["cfg_pumpCool"] = cfgPumpCool;
+                populateStatusJson(doc);
 
                 String json;
                 serializeJson(doc, json);

@@ -784,7 +784,8 @@ class GatewayGUI:
         # 4. CẬP NHẬT BADGES & THỐNG KÊ GÓI TIN
         # ---------------------------------------------------------------------
         if self.gateway.esp32_connected:
-            self.lbl_badge_esp.config(text="● ESP32-S3: USB-CDC 115200", bg="#064E3B", fg="#34D399")
+            conn_label = getattr(self.gateway, "connection_type", "USB-CDC 115200")
+            self.lbl_badge_esp.config(text=f"● ESP32-S3: {conn_label}", bg="#064E3B", fg="#34D399")
         else:
             self.lbl_badge_esp.config(text="⚡ TELEMETRY: SIMULATED", bg="#78350F", fg="#FDE68A")
 
@@ -894,24 +895,27 @@ class GatewayGUI:
     # CÁC THAO TÁC ĐIỀU KHIỂN THIẾT BỊ (ACTUATOR COMMANDS)
     # =========================================================================
     def toggle_pump(self):
+        if self.gateway.telemetry.get("autoMode", True):
+            self.gateway.log("[LOCKED] ⚠ Đang ở chế độ AUTO — hãy bấm 'CHUYỂN THỦ CÔNG' trước khi bật/tắt Bơm!")
+            return
         new_state = not self.gateway.telemetry.get("pumpState", False)
-        self.gateway.telemetry["pumpState"] = new_state
         self.gateway.log(f"[ACTUATOR] Lệnh đóng/ngắt Bơm phun sương -> {'BẬT (ON)' if new_state else 'TẮT (OFF)'}")
-        self.gateway.send_command_to_esp32("p")
+        self.gateway.set_actuator("pump", new_state)
         self.update_display()
 
     def toggle_fan(self):
+        if self.gateway.telemetry.get("autoMode", True):
+            self.gateway.log("[LOCKED] ⚠ Đang ở chế độ AUTO — hãy bấm 'CHUYỂN THỦ CÔNG' trước khi bật/tắt Quạt!")
+            return
         new_state = not self.gateway.telemetry.get("fanState", False)
-        self.gateway.telemetry["fanState"] = new_state
         self.gateway.log(f"[ACTUATOR] Lệnh đóng/ngắt Quạt đối lưu phòng sạch -> {'BẬT (ON)' if new_state else 'TẮT (OFF)'}")
-        self.gateway.send_command_to_esp32("f")
+        self.gateway.set_actuator("fan", new_state)
         self.update_display()
 
     def toggle_mode(self):
         new_mode = not self.gateway.telemetry.get("autoMode", True)
-        self.gateway.telemetry["autoMode"] = new_mode
         self.gateway.log(f"[CONTROL] Chuyển đổi chế độ hệ thống -> {'AUTO' if new_mode else 'MANUAL OVERRIDE'}")
-        self.gateway.send_command_to_esp32("a")
+        self.gateway.set_actuator("mode", new_mode)
         self.update_display()
 
     def trigger_flame_test(self):

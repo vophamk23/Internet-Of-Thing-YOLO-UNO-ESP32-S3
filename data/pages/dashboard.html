@@ -100,21 +100,21 @@
       <div class="relative z-10">
         <div class="flex justify-between items-start mb-4">
           <p
-            class="text-[10px] font-bold text-on-surface-variant/50 uppercase tracking-widest"
+            class="text-[11px] font-bold text-on-surface-variant/60 uppercase tracking-wider"
           >
-            Ambient Temp
+            Nhiệt độ buồng sạch
           </p>
           <span class="material-symbols-outlined text-primary/60 text-lg"
             >thermostat</span
           >
         </div>
-        <h3 class="font-serif text-5xl text-primary font-medium">
+        <h3 class="kpi-number text-4xl text-primary">
           <span id="val-temp">--</span
-          ><span class="text-2xl ml-1 font-normal">°C</span>
+          ><span class="text-xl ml-1 font-semibold opacity-75">°C</span>
         </h3>
         <div class="mt-8 space-y-2">
           <div
-            class="flex justify-between text-[10px] font-bold text-on-surface-variant/40 uppercase tracking-wider"
+            class="flex justify-between text-[11px] font-bold text-on-surface-variant/50 uppercase tracking-wider"
           >
             <span>Optimal: 24–30°C</span>
             <span id="stat-temp-status" class="text-primary">NORMAL</span>
@@ -143,21 +143,21 @@
       <div class="relative z-10">
         <div class="flex justify-between items-start mb-4">
           <p
-            class="text-[10px] font-bold text-on-surface-variant/50 uppercase tracking-widest"
+            class="text-[11px] font-bold text-on-surface-variant/60 uppercase tracking-wider"
           >
-            Air Humidity
+            Độ ẩm không khí
           </p>
           <span class="material-symbols-outlined text-secondary/60 text-lg"
             >water_drop</span
           >
         </div>
-        <h3 class="font-serif text-5xl text-secondary font-medium">
+        <h3 class="kpi-number text-4xl text-secondary">
           <span id="val-humi">--</span
-          ><span class="text-2xl ml-1 font-normal">%</span>
+          ><span class="text-xl ml-1 font-semibold opacity-75">%</span>
         </h3>
         <div class="mt-8 space-y-2">
           <div
-            class="flex justify-between text-[10px] font-bold text-on-surface-variant/40 uppercase tracking-wider"
+            class="flex justify-between text-[11px] font-bold text-on-surface-variant/50 uppercase tracking-wider"
           >
             <span>Ideal: 60–70%</span>
             <span id="stat-humi-status" class="text-secondary">STABLE</span>
@@ -186,21 +186,21 @@
       <div class="relative z-10">
         <div class="flex justify-between items-start mb-4">
           <p
-            class="text-[10px] font-bold text-on-surface-variant/50 uppercase tracking-widest"
+            class="text-[11px] font-bold text-on-surface-variant/60 uppercase tracking-wider"
           >
-            Substrate Moisture
+            Độ ẩm giá thể
           </p>
           <span class="material-symbols-outlined text-tertiary/60 text-lg"
             >humidity_mid</span
           >
         </div>
-        <h3 class="font-serif text-5xl text-tertiary font-medium">
+        <h3 class="kpi-number text-4xl text-tertiary">
           <span id="val-soil">--</span
-          ><span class="text-2xl ml-1 font-normal">%</span>
+          ><span class="text-xl ml-1 font-semibold opacity-75">%</span>
         </h3>
         <div class="mt-8 space-y-2">
           <div
-            class="flex justify-between text-[10px] font-bold text-on-surface-variant/40 uppercase tracking-wider"
+            class="flex justify-between text-[11px] font-bold text-on-surface-variant/50 uppercase tracking-wider"
           >
             <span>Target: 45%</span>
             <span id="stat-soil-status" class="text-tertiary">TARGET</span>
@@ -233,45 +233,48 @@
       >
         <div>
           <p
-            class="text-xs font-black text-primary/60 uppercase tracking-[0.2em] mb-4"
+            class="text-[11px] font-bold text-primary uppercase tracking-wider mb-3"
           >
-            Photoperiod Light
+            Cường độ ánh sáng quang chu kỳ
           </p>
           <div class="flex items-baseline gap-2 mb-4">
-            <h3 id="val-light" class="text-7xl font-serif text-on-surface">
+            <h3 id="val-light" class="kpi-number text-5xl text-on-surface">
               --
             </h3>
-            <span class="text-2xl font-medium text-on-surface-variant/70"
+            <span
+              id="val-light-unit"
+              class="text-xl font-semibold text-on-surface-variant/70"
               >lux</span
             >
           </div>
           <p
             class="text-sm text-on-surface-variant/80 font-medium leading-relaxed max-w-xs"
           >
-            Photoperiod control active. Current irradiance tuned for optimal
-            microalgae &amp; mycelium growth.
+            Kiểm soát chu kỳ quang sinh học tự động tối ưu cho sinh khối vi tảo
+            &amp; tơ nấm phòng sạch.
           </p>
         </div>
         <div class="flex gap-3 flex-wrap mt-6">
           <span
             id="light-badge-spectrum"
-            class="px-3 py-1 rounded-full bg-primary/10 text-primary text-[6px] font-black uppercase border border-primary/20 tracking-wider"
-            >Bio-LED Cycle</span
+            class="px-3.5 py-1.5 rounded-full bg-primary/10 text-primary text-[10px] font-black uppercase border border-primary/20 tracking-wider"
+            >Chu kỳ Bio-LED</span
           >
           <span
             id="light-badge-status"
-            class="px-3 py-1 rounded-full bg-white/80 text-on-surface-variant text-[6px] font-black uppercase border border-slate-200 tracking-wider"
-            >Optimal</span
+            class="px-3.5 py-1.5 rounded-full bg-white/90 text-on-surface-variant text-[10px] font-black uppercase border border-slate-200 tracking-wider"
+            >TỐI ƯU</span
           >
         </div>
       </div>
       <!-- RIGHT: ảnh bên phải, gradient che từ trái mờ dần sang phải rõ -->
       <div class="w-full md:w-1/2 relative" style="min-height: 280px">
         <img
-          src="../image/biochamber-lab.png"
+          src="image/biochamber-lab.png"
           alt="Cleanroom bio-chamber photobioreactor"
           class="absolute inset-0 w-full h-full object-cover"
           style="object-position: center center"
+          onerror="this.style.display='none'"
         />
         <!-- Gradient từ trái (trắng/mờ) sang phải (trong suốt) — ảnh rõ dần từ trái -->
         <div
@@ -307,7 +310,7 @@
           </div>
           <div>
             <p class="text-sm font-bold text-on-surface">Bơm phun sương</p>
-            <p class="text-[10px] text-on-surface-variant/50 font-medium">
+            <p class="text-[11px] text-on-surface-variant/60 font-medium">
               ID: WP-992 · <span id="dstate-pump">Standby</span>
             </p>
           </div>
@@ -336,7 +339,7 @@
           </div>
           <div>
             <p class="text-sm font-bold text-on-surface">Quạt đối lưu</p>
-            <p class="text-[8px] text-on-surface-variant/50 font-medium">
+            <p class="text-[11px] text-on-surface-variant/60 font-medium">
               ID: FN-812 · <span id="dstate-fan">Standby</span>
             </p>
           </div>
@@ -366,10 +369,10 @@
             >
           </div>
           <div>
-            <p class="text-sm font-bold text-on-surface">WiFi Signal</p>
+            <p class="text-sm font-bold text-on-surface">Tín hiệu WiFi</p>
             <p
               id="dstate-wifi"
-              class="text-[10px] text-on-surface-variant/50 font-medium"
+              class="text-[11px] text-on-surface-variant/60 font-medium"
             >
               --
             </p>
@@ -392,31 +395,32 @@
     <div
       class="md:col-span-7 glass-card p-8 rounded-2xl relative overflow-hidden group border-none shadow-lg"
     >
-      <!-- Ảnh giọt nước — z-10 âm, opacity thấp, hiện mờ dưới glass -->
+      <!-- Ảnh nền mờ dưới glass (offline LittleFS) -->
       <div
         class="absolute inset-0 -z-10 opacity-10 group-hover:opacity-15 transition-opacity pointer-events-none"
       >
         <img
-          src="pages/water-drop.png"
+          src="image/biochamber-bg.jpg"
           alt=""
           class="w-full h-full object-cover"
           style="object-position: center 30%"
+          onerror="this.style.display='none'"
         />
       </div>
       <div class="flex justify-between items-center mb-8">
         <div>
-          <h4 class="font-serif text-2xl font-bold text-on-surface">
-            Irrigation Cycles
+          <h4 class="card-title text-xl">
+            Chu kỳ phun sương
           </h4>
-          <p class="text-xs text-on-surface-variant/60 font-medium mt-0.5">
-            Automatic system distribution logs
+          <p class="text-xs text-on-surface-variant/70 font-medium mt-0.5">
+            Thống kê vận hành hệ thống thời gian thực
           </p>
         </div>
         <button
           onclick="navigate('logs')"
           class="px-6 py-2.5 bg-primary text-on-primary text-xs font-bold rounded-full shadow-md hover:shadow-lg transition-all active:scale-95 whitespace-nowrap"
         >
-          Export Detailed Log
+          Xem nhật ký &amp; CSV
         </button>
       </div>
       <div class="flex gap-4">
@@ -424,52 +428,52 @@
           class="flex-1 min-w-0 bg-white/40 p-5 rounded-2xl border border-white/50 backdrop-blur-sm text-center"
         >
           <p
-            class="text-[10px] font-black text-on-surface-variant/40 uppercase mb-3"
+            class="text-[11px] font-bold text-on-surface-variant/60 uppercase tracking-wider mb-2"
           >
-            Today
+            Lần bật
           </p>
-          <p id="stat-count" class="text-4xl font-serif text-primary">0</p>
-          <p class="text-[10px] font-bold text-on-surface-variant/60 mt-2">
-            Activations
+          <p id="stat-count" class="kpi-number text-3xl text-primary">0</p>
+          <p class="text-[11px] font-semibold text-on-surface-variant/60 mt-2">
+            Kích hoạt
           </p>
         </div>
         <div
           class="flex-1 min-w-0 bg-white/40 p-5 rounded-2xl border border-white/50 backdrop-blur-sm text-center"
         >
           <p
-            class="text-[10px] font-black text-on-surface-variant/40 uppercase mb-3"
+            class="text-[11px] font-bold text-on-surface-variant/60 uppercase tracking-wider mb-2"
           >
-            Total
+            Tổng phun
           </p>
-          <p id="stat-time" class="text-4xl font-serif text-primary">0s</p>
-          <p class="text-[10px] font-bold text-on-surface-variant/60 mt-2">
-            Volume (L)
+          <p id="stat-time" class="kpi-number text-3xl text-primary">0s</p>
+          <p class="text-[11px] font-semibold text-on-surface-variant/60 mt-2">
+            Tích lũy
           </p>
         </div>
         <div
           class="flex-1 min-w-0 bg-white/40 p-5 rounded-2xl border border-white/50 backdrop-blur-sm text-center"
         >
           <p
-            class="text-[10px] font-black text-on-surface-variant/40 uppercase mb-3"
+            class="text-[11px] font-bold text-on-surface-variant/60 uppercase tracking-wider mb-2"
           >
             Uptime
           </p>
-          <p id="stat-uptime" class="text-4xl font-serif text-primary">--</p>
-          <p class="text-[10px] font-bold text-on-surface-variant/60 mt-2">
-            Hours
+          <p id="stat-uptime" class="kpi-number text-3xl text-primary">--</p>
+          <p class="text-[11px] font-semibold text-on-surface-variant/60 mt-2">
+            Hoạt động
           </p>
         </div>
         <div
           class="flex-1 min-w-0 bg-white/40 p-5 rounded-2xl border border-white/50 backdrop-blur-sm text-center"
         >
           <p
-            class="text-[10px] font-black text-on-surface-variant/40 uppercase mb-3"
+            class="text-[11px] font-bold text-on-surface-variant/60 uppercase tracking-wider mb-2"
           >
-            Heap
+            SRAM trống
           </p>
-          <p id="stat-heap" class="text-4xl font-serif text-primary">--</p>
-          <p class="text-[10px] font-bold text-on-surface-variant/60 mt-2">
-            Available
+          <p id="stat-heap" class="kpi-number text-3xl text-primary">--</p>
+          <p class="text-[11px] font-semibold text-on-surface-variant/60 mt-2">
+            Free Heap
           </p>
         </div>
       </div>
@@ -479,6 +483,7 @@
     <div class="md:col-span-5 grid grid-cols-2 gap-4">
       <!-- LCD -->
       <div
+        onclick="navigate('control')"
         class="bg-white rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-all duration-300 cursor-pointer group flex flex-col p-5 min-h-[180px]"
       >
         <!-- Top: label + icon -->
@@ -497,12 +502,12 @@
         <div class="flex-1 flex flex-col justify-center py-2">
           <p
             id="dstate-lcd"
-            class="text-2xl font-bold text-on-surface leading-tight"
+            class="text-xl font-bold text-on-surface leading-tight"
           >
             --
           </p>
           <p class="text-xs text-on-surface-variant/40 mt-1">
-            Cycle metrics view
+            Xoay vòng tự động 5s
           </p>
         </div>
         <!-- Bottom: dots + arrow -->
@@ -521,6 +526,7 @@
 
       <!-- LED NeoPixel -->
       <div
+        onclick="navigate('control')"
         class="bg-white rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-all duration-300 cursor-pointer group flex flex-col p-5 min-h-[180px] overflow-hidden relative"
       >
         <!-- Top: label + icon -->
@@ -543,28 +549,25 @@
               class="w-12 h-12 rounded-full flex items-center justify-center shadow-md flex-shrink-0 transition-all"
               style="background: #1a1a2e"
             >
-              <span
-                class="material-symbols-outlined text-xl text-white"
-                style="font-variation-settings: &quot;FILL&quot; 1"
+              <span class="material-symbols-outlined text-xl text-white"
                 >lightbulb</span
               >
             </div>
             <p
               id="dstate-led"
-              class="text-sm font-bold text-on-surface tracking-wider"
+              class="text-sm font-mono font-bold text-on-surface tracking-wider"
             >
               #000000
             </p>
           </div>
         </div>
-        <!-- Bottom: dot status + tap to toggle -->
+        <!-- Bottom: dot status -->
         <div class="flex items-center gap-1.5 relative z-10">
           <div
-            id="dled-wifi"
             class="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0"
           ></div>
           <span class="text-[10px] font-bold text-on-surface-variant/40"
-            >Tap to Toggle</span
+            >Chỉ thị trạng thái RGB</span
           >
           <span
             class="material-symbols-outlined text-xs group-hover:translate-x-0.5 transition-transform ml-auto text-on-surface-variant/30"

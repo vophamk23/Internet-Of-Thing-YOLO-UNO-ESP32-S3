@@ -101,41 +101,53 @@ void iotBridge_processRpcCommands()
         switch (pkt.command)
         {
         case RPC_PUMP_ON:
-            if (!g_autoMode)
+            if (g_autoMode)
             {
-                g_pumpManual = true;
-                pumpOn();
-                Serial.println("[BRIDGE] RPC: Pump ON");
+                Serial.println("[BRIDGE] Locked in AUTO mode - switch to MANUAL before turning Pump ON");
+                break;
             }
-            else
-            {
-                Serial.println("[BRIDGE] RPC: Pump ON ignored - AUTO mode");
-            }
+            g_pumpManual = true;
+            pumpOn();
+            Serial.println("[BRIDGE] RPC: MANUAL -> Pump ON");
             break;
 
         case RPC_PUMP_OFF:
+            if (g_autoMode)
+            {
+                Serial.println("[BRIDGE] Locked in AUTO mode - switch to MANUAL before turning Pump OFF");
+                break;
+            }
+            g_scheduleOffTime = 0;
+            g_scheduleTriggered = false;
+            g_pumpManual = false;
             if (g_pumpState)
             {
-                g_pumpManual = false;
                 pumpOff();
-                Serial.println("[BRIDGE] RPC: Pump OFF");
             }
+            Serial.println("[BRIDGE] RPC: MANUAL -> Pump OFF");
             break;
 
         case RPC_FAN_ON:
-            if (!g_autoMode)
+            if (g_autoMode)
             {
-                fanOn();
-                Serial.println("[BRIDGE] RPC: Fan ON");
+                Serial.println("[BRIDGE] Locked in AUTO mode - switch to MANUAL before turning Fan ON");
+                break;
             }
+            fanOn();
+            Serial.println("[BRIDGE] RPC: MANUAL -> Fan ON");
             break;
 
         case RPC_FAN_OFF:
+            if (g_autoMode)
+            {
+                Serial.println("[BRIDGE] Locked in AUTO mode - switch to MANUAL before turning Fan OFF");
+                break;
+            }
             if (g_fanState)
             {
                 fanOff();
-                Serial.println("[BRIDGE] RPC: Fan OFF");
             }
+            Serial.println("[BRIDGE] RPC: MANUAL -> Fan OFF");
             break;
 
         case RPC_MODE_AUTO:
