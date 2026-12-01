@@ -7,7 +7,7 @@ float glob_temperature = 0.0f;
 float glob_humidity = 0.0f;
 
 // Cấu hình Wi-Fi Access Point (Tên nhóm & mật khẩu tối thiểu 8 ký tự)
-String ssid = "ESP32-TEAM01";
+String ssid = "ESP32-TEAM01-Vo";
 String password = "Lab4_2313946";
 
 // Thông tin Wi-Fi router nhà nhận từ form cài đặt (/settings)

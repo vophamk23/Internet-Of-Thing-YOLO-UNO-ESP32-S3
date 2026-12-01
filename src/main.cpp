@@ -10,7 +10,8 @@
 // =============================================================
 void setup() {
 
-  // Khởi tạo cổng Serial để theo dõi log hệ thống
+  // Tăng bộ đệm phát USB Serial lên 1024 byte (tránh bị cắt cụt log khởi động trên ESP32-S3)
+  Serial.setTxBufferSize(1024);
   Serial.begin(115200);
 
   // 1. Tạo Semaphore đồng bộ hóa Internet và Mutex bảo vệ cảm biến
